@@ -5,8 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/logo.jpg",
-
-    "resizeMode": "contain", 
+    "resizeMode": "contain",
     "scheme": "wheel",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -47,7 +46,6 @@
       "eas": {
         "projectId": "bf007560-75b2-45f0-9fb6-08b63c7192b9"
       }
-    },
-    "owner": "anazk08"
+    }
   }
 }

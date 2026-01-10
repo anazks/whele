@@ -15,7 +15,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-import { getProfile } from '../api/Services/AuthService';
+import { getProfile, updateProfile } from '../api/Services/AuthService';
 import { addStaff, deleteStaff, SMSperiod } from '../api/Services/management';
 import { ExtractToken } from '../api/Services/TokenExtract';
 
@@ -26,6 +26,8 @@ export default function Profile() {
   const [isReminderModalVisible, setReminderModalVisible] = useState(false);
   const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
   const [isKmReminderModalVisible, setKmReminderModalVisible] = useState(false);
+  const [isEditModalVisible, setEditModalVisible] = useState(false);
+  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [staffToDelete, setStaffToDelete] = useState(null);
   const [isDeletingStaff, setIsDeletingStaff] = useState(false);
   const [role, setRole] = useState(null);
@@ -45,6 +47,13 @@ export default function Profile() {
     rating: 0,
     servicesCompleted: 0,
   });
+  const [editData, setEditData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+  });
+  const [emailError, setEmailError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [loading, setLoading] = useState(true);
   const [currentLanguage, setCurrentLanguage] = useState('english');
   const [reminderSettings, setReminderSettings] = useState({
@@ -111,6 +120,16 @@ export default function Profile() {
       kmReminderSavedMessage: "Next kilometer reminder has been set successfully.",
       currentKmReminder: "Current: ",
       enterValidKm: "Please enter a valid kilometer value",
+      editProfile: "Edit Profile",
+      saveChanges: "Save Changes",
+      updateSuccess: "Profile Updated Successfully!",
+      updateMessage: "Your profile has been updated.",
+      enterShopName: "Enter shop name",
+      enterEmail: "Enter email",
+      enterPhone: "Enter phone number",
+      invalidEmail: "Please enter a valid email address",
+      invalidPhone: "Please enter a valid 10-digit phone number",
+      maxStaffReached: "Maximum 2 staff members allowed",
     },
     hindi: {
       profile: "प्रोफाइल",
@@ -167,6 +186,16 @@ export default function Profile() {
       kmReminderSavedMessage: "अगला किलोमीटर अनुस्मारक सफलतापूर्वक सेट किया गया।",
       currentKmReminder: "वर्तमान: ",
       enterValidKm: "कृपया एक वैध किलोमीटर मान दर्ज करें",
+      editProfile: "प्रोफाइल संपादित करें",
+      saveChanges: "परिवर्तन सहेजें",
+      updateSuccess: "प्रोफाइल सफलतापूर्वक अपडेट की गई!",
+      updateMessage: "आपकी प्रोफाइल अपडेट की गई है।",
+      enterShopName: "दुकान का नाम दर्ज करें",
+      enterEmail: "ईमेल दर्ज करें",
+      enterPhone: "फोन नंबर दर्ज करें",
+      invalidEmail: "कृपया एक वैध ईमेल पता दर्ज करें",
+      invalidPhone: "कृपया एक वैध 10-अंकीय फोन नंबर दर्ज करें",
+      maxStaffReached: "अधिकतम 2 स्टाफ सदस्यों की अनुमति है",
     }
   };
 
@@ -229,6 +258,11 @@ export default function Profile() {
           rating: profileData?.rating || 4.5,
           servicesCompleted: profileData?.servicesCompleted || 0,
         });
+        setEditData({
+          name: profileData?.name || "My Wheel Service",
+          email: profileData?.email || "",
+          phone: profileData?.phone || "",
+        });
         if (profileData?.all_users && Array.isArray(profileData.all_users)) {
           const staffOnly = profileData.all_users.filter(user => user.role === 'staff');
           setStaffMembers(staffOnly);
@@ -251,6 +285,81 @@ export default function Profile() {
   useEffect(() => {
     fetchUserProfile();
   }, [fetchUserProfile]);
+
+  const validateEditInput = () => {
+    setEmailError('');
+    setPhoneError('');
+    let isValid = true;
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(editData.email)) {
+      setEmailError(t('invalidEmail'));
+      isValid = false;
+    }
+
+    const phoneRegex = /^\d{10}$/;
+    if (!phoneRegex.test(editData.phone)) {
+      setPhoneError(t('invalidPhone'));
+      isValid = false;
+    }
+
+    if (!editData.name.trim()) {
+      Alert.alert(t('error'), t('fillAllDetails'));
+      isValid = false;
+    }
+
+    return isValid;
+  };
+
+  const handleUpdateProfile = async () => {
+    if (!validateEditInput()) return;
+
+    setIsUpdatingProfile(true);
+    try {
+      const tokenData = await ExtractToken();
+      if (!tokenData) throw new Error(t('authenticationError'));
+
+      const updatePayload = {
+        name: editData.name.trim(),
+        email: editData.email.trim(),
+        phone: editData.phone.trim(),
+      };
+
+      const response = await updateProfile(tokenData.id, updatePayload);
+      if (response && (response.success === true || response.status === 200 || response.data)) {
+        setEditModalVisible(false);
+        setUserData(prev => ({
+          ...prev,
+          name: updatePayload.name,
+          email: updatePayload.email,
+          phone: updatePayload.phone,
+        }));
+        Alert.alert(t('updateSuccess'), t('updateMessage'), [{ text: t('ok') }]);
+      } else {
+        throw new Error(response?.message || 'Failed to update profile');
+      }
+    } catch (error) {
+      console.log('Update profile error:', error);
+      let errorMessage = 'Failed to update profile';
+      if (error.message) errorMessage = error.message;
+      else if (error.response?.data?.message) errorMessage = error.response.data.message;
+      else if (error.response?.data?.error) errorMessage = error.response.data.error;
+      Alert.alert(t('error'), errorMessage);
+    } finally {
+      setIsUpdatingProfile(false);
+    }
+  };
+
+  const openEditModal = () => {
+    setEditData({
+      name: userData.name,
+      email: userData.email,
+      phone: userData.phone,
+    });
+    setEmailError('');
+    setPhoneError('');
+    setEditModalVisible(true);
+  };
 
   const validateStaffInput = () => {
     const trimmedStaff = {
@@ -392,6 +501,14 @@ export default function Profile() {
     setKmReminderModalVisible(true);
   };
 
+  const handleOpenStaffModal = () => {
+    if (staffMembers.length >= 2) {
+      Alert.alert(t('error'), t('maxStaffReached'));
+      return;
+    }
+    setStaffModalVisible(true);
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -410,6 +527,13 @@ export default function Profile() {
         {/* Profile Header */}
         <View style={styles.profileHeader}>
           <Text style={styles.shopName}>{userData.name}</Text>
+          <TouchableOpacity 
+            style={styles.editProfileButton}
+            onPress={openEditModal}
+          >
+            <MaterialIcons name="edit" size={20} color="#2563eb" />
+            <Text style={styles.editProfileButtonText}>{t('editProfile')}</Text>
+          </TouchableOpacity>
           <View style={styles.ratingContainer}>
             <MaterialIcons name="star" size={18} color="#FFD700" />
             <Text style={styles.rating}>{userData.rating} ({userData.servicesCompleted} {t('services')})</Text>
@@ -457,8 +581,13 @@ export default function Profile() {
           </TouchableOpacity> */}
           {role === 'centeradmin' && (
             <TouchableOpacity 
-              style={[styles.actionButton, styles.addStaffButton]}
-              onPress={() => setStaffModalVisible(true)}
+              style={[
+                styles.actionButton, 
+                styles.addStaffButton, 
+                staffMembers.length >= 2 && styles.disabledButton
+              ]}
+              disabled={staffMembers.length >= 2}
+              onPress={handleOpenStaffModal}
             >
               <MaterialIcons name="person-add" size={20} color="#fff" />
               <Text style={styles.actionButtonText}>{t('addStaffMember')}</Text>
@@ -781,6 +910,81 @@ export default function Profile() {
             </View>
           </KeyboardAvoidingView>
         </Modal>
+
+        {/* Edit Profile Modal */}
+        <Modal
+          visible={isEditModalVisible}
+          animationType="slide"
+          transparent={true}
+          onRequestClose={() => setEditModalVisible(false)}
+        >
+          <KeyboardAvoidingView 
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.modalContainer}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
+          >
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>{t('editProfile')}</Text>
+                <TouchableOpacity onPress={() => setEditModalVisible(false)}>
+                  <MaterialIcons name="close" size={24} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={styles.modalScroll}>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>{t('email')}</Text>
+                  <TextInput
+                    style={[styles.input, emailError ? styles.inputError : null]}
+                    placeholder={t('enterEmail')}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    value={editData.email}
+                    onChangeText={(text) => {
+                      setEditData({...editData, email: text});
+                      setEmailError('');
+                    }}
+                  />
+                  {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
+                </View>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>{t('phoneNumber')}</Text>
+                  <TextInput
+                    style={[styles.input, phoneError ? styles.inputError : null]}
+                    placeholder={t('enterPhone')}
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    value={editData.phone}
+                    onChangeText={(text) => {
+                      setEditData({...editData, phone: text});
+                      setPhoneError('');
+                    }}
+                  />
+                  {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
+                </View>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.inputLabel}>{t('profile')} {t('email')} ({t('shopName')})</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder={t('enterShopName')}
+                    value={editData.name}
+                    onChangeText={(text) => setEditData({...editData, name: text})}
+                  />
+                </View>
+              </ScrollView>
+              <TouchableOpacity 
+                style={[styles.modalButton, isUpdatingProfile ? styles.disabledButton : null]}
+                onPress={handleUpdateProfile}
+                disabled={isUpdatingProfile}
+              >
+                {isUpdatingProfile ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.modalButtonText}>{t('saveChanges')}</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </ScrollView>
     </SafeAreaView>
   );
@@ -818,6 +1022,22 @@ const styles = StyleSheet.create({
     color: '#1e293b',
     marginBottom: 8,
     textAlign: 'center',
+  },
+  editProfileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginBottom: 8,
+  },
+  editProfileButtonText: {
+    fontSize: 14,
+    color: '#2563eb',
+    marginLeft: 4,
+    fontWeight: '500',
   },
   ratingContainer: {
     flexDirection: 'row',

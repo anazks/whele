@@ -12,7 +12,7 @@ import {
 
 export default function Contact() {
   const openEmail = () => {
-    Linking.openURL('mailto:maharajahublk@gmail.com');
+    Linking.openURL('mailto:support@wheelaligninfo.com');
   };
 
   const openPhone = () => {
@@ -48,7 +48,7 @@ export default function Contact() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactMethod}>Email</Text>
-              <Text style={styles.contactDetail}>maharajahublk@gmail.com</Text>
+              <Text style={styles.contactDetail}>support@wheelaligninfo.com</Text>
               <Text style={styles.contactResponse}>Response within 24 hours</Text>
             </View>
           </TouchableOpacity>

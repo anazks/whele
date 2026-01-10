@@ -9,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import SideBar from '../Screen/Component/SideBar';
 
 const styles = StyleSheet.create({
   tabBar: {

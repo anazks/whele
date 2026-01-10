@@ -8,18 +8,16 @@ import {
   Animated,
   Dimensions,
   Keyboard,
-  KeyboardAvoidingView,
   Linking,
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Platform,
   RefreshControl,
   ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 import { getProfile } from '../api/Services/AuthService';
 import { Dashboard, dashBoardMonthly, getCustomer, getCustomerVehicles, getVehicle, upcommingServices } from '../api/Services/management';
@@ -132,8 +130,6 @@ export default function Home() {
   const [isSearchingByVehicle, setIsSearchingByVehicle] = useState(false);
   const [vehicleSearchResults, setVehicleSearchResults] = useState<Customer[]>([]);
   const [showRecentCustomers, setShowRecentCustomers] = useState(false);
-  const [showCart, setShowCart] = useState(false);
-  const [selectedCartCustomer, setSelectedCartCustomer] = useState<Customer | null>(null);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   const t = (key: string) => {
@@ -287,7 +283,6 @@ export default function Home() {
       setFilteredRecentCustomers([]);
       setVehicleSearchResults([]);
       setShowAddCustomer(false);
-      setShowCart(false);
     }
   }, [customerSearchQuery, recentCustomers, isSearchingByVehicle]);
 
@@ -313,8 +308,8 @@ export default function Home() {
     setShowAddVehicleModal(false);
     setSelectedCustomerForVehicle(null);
     onRefresh();
-    if (selectedCustomer || selectedCartCustomer) {
-      fetchCustomerVehicles((selectedCustomer || selectedCartCustomer)!.id);
+    if (selectedCustomer) {
+      fetchCustomerVehicles(selectedCustomer.id);
     }
   };
 
@@ -347,14 +342,6 @@ const handleAddCustomerClick = async () => {
   }
   setShowAddCustomer(true);
 };
-
-  const handleMobileNumberSelect = (customer: Customer) => {
-    setSelectedCartCustomer(customer);
-    setShowCart(true);
-    setCustomerSearchQuery('');
-    setShowRecentCustomers(false);
-    fetchCustomerVehicles(customer.id);
-  };
 
   const isPhoneNumber = (query: string) => {
     const phoneRegex = /^[\d\s\+\-\(\)]+$/;
@@ -439,7 +426,8 @@ const handleAddCustomerClick = async () => {
       }
     } catch (error) {
       console.log('Error fetching user data:', error);
-      router.replace('/Screen/Constance/PayNow');
+      router.replace('/');
+      // router.replace('/Screen/Constance/PayNow');
     } finally {
       setRefreshing(false);
       setIsLoading(false);
@@ -549,245 +537,157 @@ const handleAddCustomerClick = async () => {
     return `₹${amount.toLocaleString('en-IN')}`;
   };
 
-  const renderCart = () => {
-    if (!showCart || !selectedCartCustomer) return null;
-
-    return (
-      <View style={styles.cartContainer}>
-        <View style={styles.cartHeader}>
-          <Text style={styles.cartTitle}>
-            {t('cartFor')} {selectedCartCustomer.name}
-          </Text>
-          <TouchableOpacity
-            style={styles.closeCartButton}
-            onPress={() => {
-              setShowCart(false);
-              setSelectedCartCustomer(null);
-            }}
-          >
-            <MaterialIcons name="close" size={24} color="#b3ccff" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.cartContent}>
-          <View style={styles.cartCustomerInfo}>
-            <Text style={styles.cartCustomerName}>{selectedCartCustomer.name}</Text>
-            <Text style={styles.cartCustomerPhone}>{selectedCartCustomer.phone}</Text>
-            <Text style={styles.cartCustomerEmail}>{selectedCartCustomer.email || 'N/A'}</Text>
-          </View>
-
-          <View style={styles.cartDivider} />
-
-          <View style={styles.cartVehiclesSection}>
-            <Text style={styles.cartSectionTitle}>
-              {t('vehicles')} ({customerVehicles.length})
-            </Text>
-            {vehiclesLoading ? (
-              <View style={styles.vehiclesLoadingContainer}>
-                <ActivityIndicator size="small" color="#0052cc" />
-                <Text style={styles.loadingText}>{t('loadingVehicles')}</Text>
-              </View>
-            ) : customerVehicles.length > 0 ? (
-              customerVehicles.map((vehicle) => (
-                <View key={vehicle.id} style={styles.cartVehicleItem}>
-                  <MaterialIcons name="directions-car" size={20} color="#0052cc" />
-                  <View style={styles.vehicleInfo}>
-                    <Text style={styles.vehicleName}>{vehicle.vehicle_display_name}</Text>
-                    <Text style={styles.vehicleDetails}>
-                      {t('plate')}: {vehicle.vehicle_number}
-                    </Text>
-                  </View>
-                </View>
-              ))
-            ) : (
-              <View style={styles.noVehiclesContainer}>
-                <Text style={styles.noVehiclesText}>{t('noVehicles')}</Text>
-                <TouchableOpacity
-                  style={styles.addVehicleButton}
-                  onPress={() => handleAddVehicleForCustomer(selectedCartCustomer)}
-                >
-                  <MaterialIcons name="add" size={16} color="#ffffff" />
-                  <Text style={styles.addButtonText}>{t('addVehicle')}</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.cartActions}>
-            <TouchableOpacity
-              style={styles.cartActionButton}
-              onPress={() => {
-                router.push({
-                  pathname: '/Screen/Owner/AddService',
-                  params: {
-                    customerId: selectedCartCustomer.id.toString(),
-                    customerName: selectedCartCustomer.name,
-                    customerPhone: selectedCartCustomer.phone,
-                  },
-                });
-              }}
-            >
-              <MaterialIcons name="build" size={18} color="#ffffff" />
-              <Text style={styles.cartActionButtonText}>{t('addService')}</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-    );
-  };
-
   const renderSelectedCustomerForm = () => {
     if (!selectedCustomer) return null;
 
     return (
-      <KeyboardAvoidingView
-        style={styles.formContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 20}
+      <ScrollView
+        contentContainerStyle={[styles.formScrollContainer, { paddingBottom: 20 }]}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.formScrollContainer}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.selectedCustomerContainer}>
-            <View style={styles.selectedCustomerHeader}>
-              <TouchableOpacity style={styles.backButton} onPress={handleBackToCustomerList}>
-                <MaterialIcons name="arrow-back" size={24} color="#ffffff" />
-                <Text style={styles.backButtonText}>{t('back')}</Text>
+        <View style={[styles.selectedCustomerContainer, { paddingHorizontal: 16, paddingVertical: 12 }]}>
+          <View style={styles.selectedCustomerHeader}>
+            <TouchableOpacity 
+              style={{ 
+                flexDirection: 'row', 
+                alignItems: 'center', 
+                paddingHorizontal: 12, 
+                paddingVertical: 8, 
+                backgroundColor: 'rgba(255,255,255,0.2)', 
+                borderRadius: 20 
+              }} 
+              onPress={handleBackToCustomerList}
+            >
+              <MaterialIcons name="arrow-back" size={24} color="blue" />
+              <Text style={[styles.backButtonText, { marginLeft: 8, color: 'blue', fontWeight: '600' }]}>{t('back')}</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Add Service button at the top */}
+          <View style={[styles.formActions, { marginTop: 12, marginBottom: 16 }]}>
+            <TouchableOpacity
+              style={[styles.actionButton, styles.addServiceFormButton, { paddingVertical: 12, paddingHorizontal: 20, borderRadius: 8 }]}
+              onPress={() => {
+                router.push({
+                  pathname: '/Screen/Owner/AddService',
+                  params: {
+                    customerId: selectedCustomer.id.toString(),
+                    customerName: selectedCustomer.name,
+                    customerPhone: selectedCustomer.phone,
+                  },
+                });
+              }}
+            >
+              <MaterialIcons name="build" size={20} color="#ffffff" />
+              <Text style={[styles.actionButtonText, { fontSize: 16, marginLeft: 8, fontWeight: '600' }]}>{t('addService')}</Text>
+              <MaterialIcons name="arrow-forward" size={20} color="#ffffff" style={{ marginLeft: 8 }} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Main customer profile card with better design */}
+          <View style={[styles.customerFormCard, { padding: 20, elevation: 0, shadowOpacity: 0, borderRadius: 12, backgroundColor: '#ffffff', marginBottom: 16 }]}>
+            {/* Profile Header with Avatar and Call */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+              <View style={[styles.customerFormAvatar, { width: 60, height: 60, borderRadius: 30 }]}>
+                <Text style={[styles.avatarText, { fontSize: 24, fontWeight: 'bold' }]}>{selectedCustomer.name.charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 16 }}>
+                <Text style={[styles.formCustomerName, { fontSize: 20, fontWeight: 'bold', marginBottom: 4 }]}>{selectedCustomer.phone}</Text>
+                <Text style={[styles.formCustomerPhone, { fontSize: 16, color: '#666' }]}>{selectedCustomer.name}</Text>
+              </View>
+              <TouchableOpacity
+                style={{ padding: 8, borderRadius: 20, backgroundColor: '#e3f2fd' }}
+                onPress={() => handleCall(selectedCustomer.phone)}
+              >
+                <MaterialIcons name="phone" size={24} color="#0052cc" />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.customerFormCard}>
-              <View style={styles.formHeader}>
-                <View style={styles.customerFormAvatar}>
-                  <Text style={styles.avatarText}>
-                    {selectedCustomer.name.charAt(0).toUpperCase()}
+            {/* Customer Details Section */}
+            <View style={{ marginBottom: 20 }}>
+              <Text style={[styles.formSectionTitle, { fontSize: 18, fontWeight: '600', marginBottom: 12, color: '#333' }]}>{t('customerDetails')}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                <MaterialIcons name="person" size={20} color="#0052cc" style={{ marginRight: 8 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, color: '#666', marginBottom: 2 }}>{t('name')}:</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '500' }}>{selectedCustomer.name}</Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                <MaterialIcons name="phone" size={20} color="#0052cc" style={{ marginRight: 8 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, color: '#666', marginBottom: 2 }}>{t('phone')}:</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '500' }}>{selectedCustomer.phone}</Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                <MaterialIcons name="email" size={20} color="#0052cc" style={{ marginRight: 8 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, color: '#666', marginBottom: 2 }}>{t('email')}:</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '500', color: selectedCustomer.email ? '#333' : '#999' }}>
+                    {selectedCustomer.email || 'N/A'}
                   </Text>
                 </View>
-                <View style={styles.formHeaderInfo}>
-                  <Text style={styles.formCustomerName}>{selectedCustomer.phone}</Text>
-                  <Text style={styles.formCustomerPhone}>{selectedCustomer.name}</Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.callButton}
-                  onPress={() => handleCall(selectedCustomer.phone)}
-                >
-                  <MaterialIcons name="phone" size={20} color="#ffffff" />
-                </TouchableOpacity>
               </View>
-
-              <View style={styles.formDivider} />
-
-              <View style={styles.formSection}>
-                <Text style={styles.formSectionTitle}>{t('customerDetails')}</Text>
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>{t('name')}:</Text>
-                  <TextInput
-                    style={styles.formValueInput}
-                    value={selectedCustomer.name}
-                    onChangeText={(text) => setSelectedCustomer({ ...selectedCustomer, name: text })}
-                    placeholder={t('enterName')}
-                    placeholderTextColor="#b3ccff"
-                    autoFocus
-                    returnKeyType="next"
-                  />
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <MaterialIcons name="calendar-today" size={20} color="#0052cc" style={{ marginRight: 8 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, color: '#666', marginBottom: 2 }}>{t('addedDate')}:</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '500' }}>{formatDate(selectedCustomer.date_added)}</Text>
                 </View>
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>{t('phone')}:</Text>
-                  <Text style={styles.formValue}>{selectedCustomer.phone}</Text>
-                </View>
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>{t('email')}:</Text>
-                  <TextInput
-                    style={styles.formValueInput}
-                    value={selectedCustomer.email || ''}
-                    onChangeText={(text) => setSelectedCustomer({ ...selectedCustomer, email: text })}
-                    placeholder={t('enterEmail')}
-                    placeholderTextColor="#b3ccff"
-                    keyboardType="email-address"
-                    returnKeyType="done"
-                  />
-                </View>
-                <View style={styles.formRow}>
-                  <Text style={styles.formLabel}>{t('addedDate')}:</Text>
-                  <Text style={styles.formValue}>{formatDate(selectedCustomer.date_added)}</Text>
-                </View>
-              </View>
-
-              <View style={styles.formDivider} />
-
-              <View style={styles.formSection}>
-                <View style={styles.vehiclesSectionHeader}>
-                  <Text style={styles.formSectionTitle}>
-                    {t('vehicles')} ({customerVehicles.length})
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.addVehicleIconButton}
-                    onPress={() => handleAddVehicleForCustomer(selectedCustomer)}
-                  >
-                    <MaterialIcons name="add" size={20} color="#ffffff" />
-                  </TouchableOpacity>
-                </View>
-
-                {vehiclesLoading ? (
-                  <View style={styles.vehiclesLoadingContainer}>
-                    <ActivityIndicator size="small" color="#0052cc" />
-                    <Text style={styles.loadingText}>{t('loadingVehicles')}</Text>
-                  </View>
-                ) : customerVehicles.length > 0 ? (
-                  <View style={styles.vehiclesList}>
-                    {customerVehicles.map((vehicle) => (
-                      <View key={vehicle.id} style={styles.vehicleFormItem}>
-                        <MaterialIcons name="directions-car" size={20} color="#0052cc" />
-                        <View style={styles.vehicleFormInfo}>
-                          <Text style={styles.vehicleFormName}>
-                            {vehicle.vehicle_display_name}
-                          </Text>
-                          <Text style={styles.vehicleFormDetails}>
-                            Model: {vehicle.vehicle_model} • Plate: {vehicle.vehicle_number}
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <View style={styles.noVehiclesContainer}>
-                    <MaterialIcons name="directions-car" size={40} color="#b3ccff" />
-                    <Text style={styles.noVehiclesFormText}>{t('noVehiclesFound')}</Text>
-                    <TouchableOpacity
-                      style={styles.addFirstVehicleButton}
-                      onPress={() => handleAddVehicleForCustomer(selectedCustomer)}
-                    >
-                      <MaterialIcons name="add" size={16} color="#ffffff" />
-                      <Text style={styles.addFirstVehicleText}>{t('addFirstVehicle')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.formActions}>
-                <TouchableOpacity
-                  style={[styles.actionButton, styles.addServiceFormButton]}
-                  onPress={() => {
-                    router.push({
-                      pathname: '/Screen/Owner/AddService',
-                      params: {
-                        customerId: selectedCustomer.id.toString(),
-                        customerName: selectedCustomer.name,
-                        customerPhone: selectedCustomer.phone,
-                      },
-                    });
-                  }}
-                >
-                  <MaterialIcons name="build" size={18} color="#ffffff" />
-                  <Text style={styles.actionButtonText}>{t('addService')}</Text>
-                </TouchableOpacity>
               </View>
             </View>
+
+            {/* Vehicles Section */}
+            <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <Text style={[styles.formSectionTitle, { fontSize: 18, fontWeight: '600', color: '#333' }]}>
+                  {t('vehicles')} ({customerVehicles.length})
+                </Text>
+                <TouchableOpacity
+                  style={{ padding: 8, borderRadius: 20, backgroundColor: '#e3f2fd' }}
+                  onPress={() => handleAddVehicleForCustomer(selectedCustomer)}
+                >
+                  <MaterialIcons name="add" size={20} color="#0052cc" />
+                </TouchableOpacity>
+              </View>
+
+              {vehiclesLoading ? (
+                <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                  <ActivityIndicator size="small" color="#0052cc" />
+                  <Text style={{ fontSize: 14, color: '#666', marginTop: 8 }}>{t('loadingVehicles')}</Text>
+                </View>
+              ) : customerVehicles.length > 0 ? (
+                <View style={{ paddingVertical: 8 }}>
+                  {customerVehicles.map((vehicle) => (
+                    <View key={vehicle.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' }}>
+                      <MaterialIcons name="directions-car" size={20} color="#0052cc" style={{ marginRight: 12 }} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 16, fontWeight: '500', marginBottom: 4 }}>{vehicle.vehicle_display_name}</Text>
+                        <Text style={{ fontSize: 14, color: '#666' }}>
+                          Model: {vehicle.vehicle_model} • Plate: {vehicle.vehicle_number}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+                  <MaterialIcons name="directions-car" size={48} color="#b3ccff" style={{ marginBottom: 12 }} />
+                  <Text style={{ fontSize: 16, color: '#666', marginBottom: 12 }}>{t('noVehiclesFound')}</Text>
+                  <TouchableOpacity
+                    style={[styles.addFirstVehicleButton, { paddingVertical: 12, paddingHorizontal: 24, borderRadius: 8 }]}
+                    onPress={() => handleAddVehicleForCustomer(selectedCustomer)}
+                  >
+                    <MaterialIcons name="add" size={16} color="#ffffff" />
+                    <Text style={[styles.addFirstVehicleText, { fontSize: 14, marginLeft: 6, fontWeight: '500' }]}>{t('addFirstVehicle')}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </View>
+      </ScrollView>
     );
   };
 
@@ -854,7 +754,7 @@ const handleAddCustomerClick = async () => {
           />
         }
       >
-        {!selectedCustomer && !showCart && (
+        {!selectedCustomer && (
           <>
             {!isKeyboardVisible && !showAddCustomer && (
               <View style={styles.banner}>
@@ -936,39 +836,21 @@ const handleAddCustomerClick = async () => {
                         color="#ffffff"
                       />
                       <Text style={styles.inlineAddCustomerButtonText}>
-                        {isSearchingByVehicle ? t('addVehicle') : t('oaddCustomer')}
+                        {isSearchingByVehicle ? t('addVehicle') : t('addCustomer')}
                       </Text>
                     </TouchableOpacity>
                   )}
                 </View>
               )}
 
-              {/* {showAddCustomer && (
-                <View style={[styles.addCustomerContainer, { marginTop: 0 }]}>
-                  <View style={styles.addCustomerHeader}>
-                    <Text style={styles.addCustomerTitle}>{t('addCustomer')}</Text>
-                    <TouchableOpacity
-                      style={styles.closeAddCustomerButton}
-                      onPress={handleCloseAddCustomer}
-                    >
-                      <MaterialIcons name="close" size={24} color="#ffffff" />
-                    </TouchableOpacity>
-                  </View>
-                  <CustomerAdd
-                    onCustomerAdded={handleCustomerAdded}
-                    onCancel={handleCloseAddCustomer}
-                    prefilledPhone={isPhoneNumber(customerSearchQuery) ? customerSearchQuery : undefined}
-                  />
-                </View>
-              )} */}
-<CustomerAdd
-  visible={showAddCustomer}
-  onClose={() => {
-    setShowAddCustomer(false);
-    setCustomerSearchQuery('');
-  }}
-  prefilledPhone={isPhoneNumber(customerSearchQuery) ? customerSearchQuery : undefined}
-/>
+              <CustomerAdd
+                visible={showAddCustomer}
+                onClose={() => {
+                  setShowAddCustomer(false);
+                  setCustomerSearchQuery('');
+                }}
+                prefilledPhone={isPhoneNumber(customerSearchQuery) ? customerSearchQuery : undefined}
+              />
               {showRecentCustomers && !showAddCustomer && (
                 <View style={styles.customersContainer}>
                   {customersLoading ? (
@@ -985,12 +867,14 @@ const handleAddCustomerClick = async () => {
                           index === displayCustomers.length - 1 && { marginBottom: 0 },
                         ]}
                       >
-                        <TouchableOpacity
+                        <View
                           style={[styles.customerCard, expandedCustomerId === customer.id && styles.expandedCustomerCard]}
-                          activeOpacity={0.8}
-                          onPress={() => handleMobileNumberSelect(customer)}
                         >
-                          <View style={styles.customerTopRow}>
+                          <TouchableOpacity
+                            style={styles.customerTopRow}
+                            activeOpacity={0.8}
+                            onPress={() => toggleCustomerExpansion(customer.id)}
+                          >
                             <View style={styles.customerAvatar}>
                               <Text style={styles.avatarText}>{customer.name.charAt(0).toUpperCase()}</Text>
                             </View>
@@ -1023,21 +907,15 @@ const handleAddCustomerClick = async () => {
                               >
                                 <MaterialIcons name="phone" size={20} color="#ffffff" />
                               </TouchableOpacity>
-                              <TouchableOpacity
-                                style={styles.expandIcon}
-                                onPress={(e) => {
-                                  e.stopPropagation();
-                                  toggleCustomerExpansion(customer.id);
-                                }}
-                              >
+                              <View style={styles.expandIcon}>
                                 <MaterialIcons
                                   name={expandedCustomerId === customer.id ? 'expand-less' : 'expand-more'}
                                   size={24}
                                   color="#b3ccff"
                                 />
-                              </TouchableOpacity>
+                              </View>
                             </View>
-                          </View>
+                          </TouchableOpacity>
 
                           {expandedCustomerId === customer.id && (
                             <View style={styles.expandedContent}>
@@ -1080,7 +958,7 @@ const handleAddCustomerClick = async () => {
                               </View>
                             </View>
                           )}
-                        </TouchableOpacity>
+                        </View>
                       </View>
                     ))
                   ) : customerSearchQuery ? (
@@ -1101,7 +979,7 @@ const handleAddCustomerClick = async () => {
           </>
         )}
 
-        {showCart ? renderCart() : renderSelectedCustomerForm()}
+        {selectedCustomer && renderSelectedCustomerForm()}
 
         <View style={{ height: 80 }} />
       </ScrollView>

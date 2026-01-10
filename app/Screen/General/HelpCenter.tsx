@@ -66,7 +66,7 @@ export default function HelpCenter() {
 
   // Handle email support (placeholder for actual email functionality)
   const handleEmailSupport = () => {
-    Linking.openURL('mailto:maharajahublk@gmail.com?subject=Help%20Request')
+    Linking.openURL('mailto:support@wheelaligninfo.com?subject=Help%20Request')
       .catch(() => Alert.alert('Error', 'Unable to open email app'));
   };
 
