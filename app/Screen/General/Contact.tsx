@@ -70,7 +70,7 @@ export default function Contact() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactMethod}>Office</Text>
-              <Text style={styles.contactDetail}>Maharajahub, Pathanamthitta, Kerala</Text>
+              <Text style={styles.contactDetail}>wheelaligninfo, Pathanamthitta, Kerala</Text>
               <Text style={styles.contactResponse}>Visit by appointment</Text>
             </View>
           </TouchableOpacity>
@@ -81,7 +81,7 @@ export default function Contact() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactMethod}>Website</Text>
-              <Text style={styles.contactDetail}>maharajahub.in</Text>
+              <Text style={styles.contactDetail}>wheelaligninfo.com</Text>
               <Text style={styles.contactResponse}>FAQs & resources</Text>
             </View>
           </TouchableOpacity>

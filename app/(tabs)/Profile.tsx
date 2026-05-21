@@ -1,14 +1,17 @@
-import { MaterialIcons } from '@expo/vector-icons';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   KeyboardAvoidingView,
   Modal,
   Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -16,12 +19,15 @@ import {
   View
 } from 'react-native';
 import { getProfile, updateProfile } from '../api/Services/AuthService';
-import { addStaff, deleteStaff, SMSperiod } from '../api/Services/management';
+import { deleteStaff, SMSperiod } from '../api/Services/management';
 import { ExtractToken } from '../api/Services/TokenExtract';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CARD_MARGIN = 16;
+const CARD_WIDTH = SCREEN_WIDTH - (CARD_MARGIN * 2);
 
 export default function Profile() {
   const [staffMembers, setStaffMembers] = useState([]);
-  const [isStaffModalVisible, setStaffModalVisible] = useState(false);
   const [isConfirmModalVisible, setConfirmModalVisible] = useState(false);
   const [isReminderModalVisible, setReminderModalVisible] = useState(false);
   const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -31,14 +37,6 @@ export default function Profile() {
   const [staffToDelete, setStaffToDelete] = useState(null);
   const [isDeletingStaff, setIsDeletingStaff] = useState(false);
   const [role, setRole] = useState(null);
-  const [currentStaff, setCurrentStaff] = useState({ 
-    email: '',
-    phone_number: '',
-    password: '',
-    confirm_password: '' 
-  });
-  const [passwordError, setPasswordError] = useState('');
-  const [isAddingStaff, setIsAddingStaff] = useState(false);
   const [userData, setUserData] = useState({
     name: '',
     email: '',
@@ -51,6 +49,7 @@ export default function Profile() {
     name: '',
     email: '',
     phone: '',
+    address: '',
   });
   const [emailError, setEmailError] = useState('');
   const [phoneError, setPhoneError] = useState('');
@@ -69,27 +68,8 @@ export default function Profile() {
       profile: "Profile",
       services: "services",
       staffManagement: "Staff Management",
-      addStaffMember: "Add Staff Member",
-      addNewStaff: "Add New Staff",
-      email: "Email",
-      enterStaffEmail: "Enter staff email",
-      phoneNumber: "Phone Number",
-      enterPhoneNumber: "Enter 10-digit phone number",
-      password: "Password",
-      enterPassword: "Enter password (min 8 characters)",
-      confirmPassword: "Confirm Password",
-      confirmPasswordPlaceholder: "Confirm password",
-      addStaff: "Add Staff",
-      staffAddedSuccess: "Staff Added Successfully!",
-      staffAddedMessage: "The new staff member has been added to your team.",
       ok: "OK",
       error: "Alert",
-      fillAllDetails: "Please fill all staff details",
-      validEmail: "Please enter a valid email address",
-      validPhone: "Please enter a valid 10-digit phone number",
-      passwordLength: "Password must be at least 6 characters long",
-      passwordsDontMatch: "Passwords do not match",
-      failedAddStaff: "Failed to add staff member Please check the Emailid is already Taken?",
       notProvided: "Not provided",
       loadingProfile: "Loading profile data...",
       authenticationError: "Authentication required. Please login again.",
@@ -127,35 +107,21 @@ export default function Profile() {
       enterShopName: "Enter shop name",
       enterEmail: "Enter email",
       enterPhone: "Enter phone number",
+      enterAddress: "Enter address",
       invalidEmail: "Please enter a valid email address",
       invalidPhone: "Please enter a valid 10-digit phone number",
-      maxStaffReached: "Maximum 2 staff members allowed",
+      address: "Address",
+      email: "Email",
+      phoneNumber: "Phone Number",
+      shopName: "Shop Name",
+      noStaff: "No staff members yet",
     },
     hindi: {
       profile: "प्रोफाइल",
       services: "सेवाएं",
       staffManagement: "स्टाफ प्रबंधन",
-      addStaffMember: "स्टाफ सदस्य जोड़ें",
-      addNewStaff: "नया स्टाफ जोड़ें",
-      email: "ईमेल",
-      enterStaffEmail: "स्टाफ ईमेल दर्ज करें",
-      phoneNumber: "फोन नंबर",
-      enterPhoneNumber: "10-अंकीय फोन नंबर दर्ज करें",
-      password: "पासवर्ड",
-      enterPassword: "पासवर्ड दर्ज करें (न्यूनतम 6 अक्षर)",
-      confirmPassword: "पासवर्ड की पुष्टि करें",
-      confirmPasswordPlaceholder: "पासवर्ड की पुष्टि करें",
-      addStaff: "स्टाफ जोड़ें",
-      staffAddedSuccess: "स्टाफ सफलतापूर्वक जोड़ा गया!",
-      staffAddedMessage: "नया स्टाफ सदस्य आपकी टीम में जोड़ दिया गया है।",
       ok: "ठीक है",
       error: "त्रुटि",
-      fillAllDetails: "कृपया सभी स्टाफ विवरण भरें",
-      validEmail: "कृपया एक वैध ईमेल पता दर्ज करें",
-      validPhone: "कृपया एक वैध 10-अंकीय फोन नंबर दर्ज करें",
-      passwordLength: "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए",
-      passwordsDontMatch: "पासवर्ड मेल नहीं खाते",
-      failedAddStaff: "स्टाफ सदस्य जोड़ने में विफल",
       notProvided: "प्रदान नहीं किया गया",
       loadingProfile: "प्रोफाइल डेटा लोड हो रहा है...",
       authenticationError: "प्रमाणीकरण आवश्यक है। कृपया फिर से लॉगिन करें।",
@@ -193,9 +159,14 @@ export default function Profile() {
       enterShopName: "दुकान का नाम दर्ज करें",
       enterEmail: "ईमेल दर्ज करें",
       enterPhone: "फोन नंबर दर्ज करें",
+      enterAddress: "पता दर्ज करें",
       invalidEmail: "कृपया एक वैध ईमेल पता दर्ज करें",
       invalidPhone: "कृपया एक वैध 10-अंकीय फोन नंबर दर्ज करें",
-      maxStaffReached: "अधिकतम 2 स्टाफ सदस्यों की अनुमति है",
+      address: "पता",
+      email: "ईमेल",
+      phoneNumber: "फोन नंबर",
+      shopName: "दुकान का नाम",
+      noStaff: "अभी तक कोई स्टाफ सदस्य नहीं",
     }
   };
 
@@ -246,8 +217,10 @@ export default function Profile() {
       setLoading(true);
       await loadLanguagePreference();
       await loadKmReminder();
+
       const tokenData = await ExtractToken();
       setRole(tokenData?.role || null);
+
       if (tokenData?.id) {
         const profileData = await getProfile(tokenData.id);
         setUserData({
@@ -258,15 +231,19 @@ export default function Profile() {
           rating: profileData?.rating || 4.5,
           servicesCompleted: profileData?.servicesCompleted || 0,
         });
+
         setEditData({
           name: profileData?.name || "My Wheel Service",
           email: profileData?.email || "",
           phone: profileData?.phone || "",
+          address: profileData?.address || "",
         });
+
         if (profileData?.all_users && Array.isArray(profileData.all_users)) {
           const staffOnly = profileData.all_users.filter(user => user.role === 'staff');
           setStaffMembers(staffOnly);
         }
+
         if (profileData?.sms_frequency_for_private_vehicles || profileData?.sms_frequency_for_transport_vehicles) {
           setReminderSettings({
             private: profileData.sms_frequency_for_private_vehicles?.toString() || '3',
@@ -304,7 +281,7 @@ export default function Profile() {
     }
 
     if (!editData.name.trim()) {
-      Alert.alert(t('error'), t('fillAllDetails'));
+      Alert.alert(t('error'), 'Please enter shop name');
       isValid = false;
     }
 
@@ -323,9 +300,11 @@ export default function Profile() {
         name: editData.name.trim(),
         email: editData.email.trim(),
         phone: editData.phone.trim(),
+        address: editData.address.trim(),
       };
 
       const response = await updateProfile(tokenData.id, updatePayload);
+
       if (response && (response.success === true || response.status === 200 || response.data)) {
         setEditModalVisible(false);
         setUserData(prev => ({
@@ -333,6 +312,7 @@ export default function Profile() {
           name: updatePayload.name,
           email: updatePayload.email,
           phone: updatePayload.phone,
+          location: updatePayload.address,
         }));
         Alert.alert(t('updateSuccess'), t('updateMessage'), [{ text: t('ok') }]);
       } else {
@@ -355,90 +335,25 @@ export default function Profile() {
       name: userData.name,
       email: userData.email,
       phone: userData.phone,
+      address: userData.location,
     });
     setEmailError('');
     setPhoneError('');
     setEditModalVisible(true);
   };
 
-  const validateStaffInput = () => {
-    const trimmedStaff = {
-      email: currentStaff.email.trim(),
-      phone_number: currentStaff.phone_number.trim(),
-      password: currentStaff.password,
-      confirm_password: currentStaff.confirm_password
-    };
-    if (!trimmedStaff.email || !trimmedStaff.phone_number || 
-        !trimmedStaff.password || !trimmedStaff.confirm_password) {
-      Alert.alert(t('error'), t('fillAllDetails'));
-      return null;
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedStaff.email)) {
-      Alert.alert(t('error'), t('validEmail'));
-      return null;
-    }
-    const phoneRegex = /^\d{10}$/;
-    if (!phoneRegex.test(trimmedStaff.phone_number)) {
-      Alert.alert(t('error'), t('validPhone'));
-      return null;
-    }
-    if (trimmedStaff.password.length < 6) {
-      Alert.alert(t('error'), t('passwordLength'));
-      return null;
-    }
-    if (trimmedStaff.password !== trimmedStaff.confirm_password) {
-      setPasswordError(t('passwordsDontMatch'));
-      return null;
-    }
-    return trimmedStaff;
-  };
-
-  const handleAddStaff = async () => {
-    const validatedStaff = validateStaffInput();
-    if (!validatedStaff) return;
-    setPasswordError('');
-    setIsAddingStaff(true);
-    try {
-      const tokenData = await ExtractToken();
-      if (!tokenData) throw new Error(t('authenticationError'));
-      const staffData = {
-        email: validatedStaff.email,
-        phone_number: validatedStaff.phone_number,
-        password: validatedStaff.password,
-        service_center_id: tokenData.service_center_id,
-        confirm_password: validatedStaff.confirm_password,
-      };
-      const response = await addStaff(staffData);
-      if (response && (response.success === true || response.status === 'success' || response.data)) {
-        setStaffModalVisible(false);
-        setCurrentStaff({ email: '', phone_number: '', password: '', confirm_password: '' });
-        setPasswordError('');
-        await fetchUserProfile();
-        setConfirmModalVisible(true);
-      } else {
-        throw new Error(response?.message || t('failedAddStaff'));
-      }
-    } catch (error) {
-      let errorMessage = t('failedAddStaff');
-      if (error.message) errorMessage = error.message;
-      else if (error.response?.data?.message) errorMessage = error.response.data.message;
-      else if (error.response?.data?.error) errorMessage = error.response.data.error;
-      Alert.alert(t('error'), errorMessage);
-    } finally {
-      setIsAddingStaff(false);
-    }
-  };
-
   const handleSaveReminderSettings = async () => {
     try {
       const tokenData = await ExtractToken();
       if (!tokenData) throw new Error(t('authenticationError'));
+
       const reminderData = {
         sms_frequency_for_private_vehicles: parseInt(reminderSettings.private),
         sms_frequency_for_transport_vehicles: parseInt(reminderSettings.taxi)
       };
+
       const response = await SMSperiod(reminderData);
+
       if (response && (response.status === 200)) {
         setReminderModalVisible(false);
         Alert.alert(t('settingsSaved'), t('settingsSavedMessage'));
@@ -466,11 +381,14 @@ export default function Profile() {
 
   const handleDeleteStaff = async () => {
     if (!staffToDelete) return;
+
     setIsDeletingStaff(true);
     try {
       const tokenData = await ExtractToken();
       if (!tokenData) throw new Error(t('authenticationError'));
+
       const response = await deleteStaff(staffToDelete.id);
+
       if (response && (response.status === 200)) {
         setStaffMembers(prevStaff => prevStaff.filter(staff => staff.id !== staffToDelete.id));
         setDeleteModalVisible(false);
@@ -491,501 +409,607 @@ export default function Profile() {
     }
   };
 
-  const resetStaffForm = () => {
-    setCurrentStaff({ email: '', phone_number: '', password: '', confirm_password: '' });
-    setPasswordError('');
-  };
-
   const openKmReminderModal = () => {
     setTempKmInput(nextKilometer);
     setKmReminderModalVisible(true);
   };
 
-  const handleOpenStaffModal = () => {
-    if (staffMembers.length >= 2) {
-      Alert.alert(t('error'), t('maxStaffReached'));
-      return;
-    }
-    setStaffModalVisible(true);
+  const handleLogout = async () => {
+    Alert.alert(
+      t("logout") || "Log Out",
+      t("logoutConfirm") || "Are you sure you want to log out?",
+      [
+        {
+          text: t("cancel") || "Cancel",
+          style: "cancel"
+        },
+        { 
+          text: t("logout") || "Log Out", 
+          onPress: async () => {
+            try {
+              await AsyncStorage.multiRemove(['accessToken', 'refreshToken']);
+              router.replace('/Screen/Owner/Login');
+            } catch (error) {
+              console.log('Logout error:', error);
+              Alert.alert(t("error") || "Error", "Failed to log out. Please try again.");
+            }
+          }
+        }
+      ]
+    );
   };
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
+      <SafeAreaView style={styles.loadingContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
         <ActivityIndicator size="large" color="#2563eb" />
         <Text style={styles.loadingText}>{t('loadingProfile')}</Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView 
+      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
-        {/* Profile Header */}
-        <View style={styles.profileHeader}>
-          <Text style={styles.shopName}>{userData.name}</Text>
-          <TouchableOpacity 
+        {/* Profile Header Card */}
+        <View style={styles.profileHeaderCard}>
+          <View style={styles.avatarContainer}>
+            <View style={styles.avatarGradient}>
+              <MaterialIcons name="store" size={44} color="#0052cc" />
+            </View>
+          </View>
+          
+          <Text style={styles.shopName} numberOfLines={2}>
+            {userData.name}
+          </Text>
+          
+          <TouchableOpacity
             style={styles.editProfileButton}
             onPress={openEditModal}
+            activeOpacity={0.7}
           >
-            <MaterialIcons name="edit" size={20} color="#2563eb" />
+            <MaterialIcons name="edit" size={16} color="#0052cc" />
             <Text style={styles.editProfileButtonText}>{t('editProfile')}</Text>
           </TouchableOpacity>
-          <View style={styles.ratingContainer}>
-            <MaterialIcons name="star" size={18} color="#FFD700" />
-            <Text style={styles.rating}>{userData.rating} ({userData.servicesCompleted} {t('services')})</Text>
-          </View>
-        </View>
 
-        {/* Profile Details */}
-        <View style={styles.detailsCard}>
-          <View style={styles.detailItem}>
-            <MaterialIcons name="email" size={20} color="#64748b" />
-            <Text style={styles.detailText}>{userData.email || t('notProvided')}</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <MaterialIcons name="phone" size={20} color="#64748b" />
-            <Text style={styles.detailText}>{userData.phone || t('notProvided')}</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <MaterialIcons name="location-on" size={20} color="#64748b" />
-            <Text style={styles.detailText}>{userData.location || t('notProvided')}</Text>
-          </View>
-        </View>
-
-        {/* Action Buttons Row */}
-        <View style={styles.actionButtonsRow}>
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.reminderButton]}
-            onPress={() => setReminderModalVisible(true)}
-          >
-            <MaterialIcons name="notifications" size={20} color="#fff" />
-            <Text style={styles.actionButtonText}>{t('reminderPeriod')}</Text>
-          </TouchableOpacity>
-          {/* <TouchableOpacity 
-            style={[styles.actionButton, styles.kmReminderButton]}
-            onPress={openKmReminderModal}
-          >
-            <MaterialIcons name="speed" size={20} color="#fff" />
-            <View style={styles.kmReminderContent}>
-              <Text style={styles.actionButtonText}>{t('setKmReminder')}</Text>
-              {nextKilometer && (
-                <Text style={styles.kmCurrentText}>
-                  {t('currentKmReminder')}{nextKilometer} KM
-                </Text>
-              )}
+          <View style={styles.statsContainer}>
+            <View style={styles.statItem}>
+              <MaterialIcons name="star" size={20} color="#fbbf24" />
+              <Text style={styles.statValue}>{userData.rating}</Text>
+              <Text style={styles.statLabel}>Rating</Text>
             </View>
-          </TouchableOpacity> */}
-          {role === 'centeradmin' && (
-            <TouchableOpacity 
-              style={[
-                styles.actionButton, 
-                styles.addStaffButton, 
-                staffMembers.length >= 2 && styles.disabledButton
-              ]}
-              disabled={staffMembers.length >= 2}
-              onPress={handleOpenStaffModal}
-            >
-              <MaterialIcons name="person-add" size={20} color="#fff" />
-              <Text style={styles.actionButtonText}>{t('addStaffMember')}</Text>
-            </TouchableOpacity>
-          )}
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <MaterialIcons name="check-circle" size={20} color="#10b981" />
+              <Text style={styles.statValue}>{userData.servicesCompleted}</Text>
+              <Text style={styles.statLabel}>{t('services')}</Text>
+            </View>
+          </View>
         </View>
 
-        {/* Staff Management */}
+        {/* Contact Details Card */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="card-outline" size={22} color="#0052cc" />
+            <Text style={styles.sectionTitle}>Contact Details</Text>
+          </View>
+
+          <View style={styles.detailItem}>
+            <View style={styles.iconCircle}>
+              <MaterialIcons name="email" size={20} color="#0052cc" />
+            </View>
+            <View style={styles.detailTextContainer}>
+              <Text style={styles.detailLabel}>Email</Text>
+              <Text style={styles.detailText} numberOfLines={1}>
+                {userData.email || t('notProvided')}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.detailItem}>
+            <View style={styles.iconCircle}>
+              <MaterialIcons name="phone" size={20} color="#10b981" />
+            </View>
+            <View style={styles.detailTextContainer}>
+              <Text style={styles.detailLabel}>Phone</Text>
+              <Text style={styles.detailText}>
+                {userData.phone || t('notProvided')}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.detailItem}>
+            <View style={styles.iconCircle}>
+              <MaterialIcons name="location-on" size={20} color="#f59e0b" />
+            </View>
+            <View style={styles.detailTextContainer}>
+              <Text style={styles.detailLabel}>Address</Text>
+              <Text style={styles.detailText} numberOfLines={2}>
+                {userData.location || t('notProvided')}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Quick Actions Card */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="flash-outline" size={22} color="#0052cc" />
+            <Text style={styles.sectionTitle}>Quick Actions</Text>
+          </View>
+
+          <View style={styles.actionGrid}>
+            <TouchableOpacity
+              style={[styles.actionCard, styles.primaryAction]}
+              onPress={() => setReminderModalVisible(true)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.actionIconContainer}>
+                <Ionicons name="notifications" size={26} color="#ffffff" />
+              </View>
+              <Text style={styles.actionTitle}>{t('reminderPeriod')}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.actionCard, styles.successAction]}
+              onPress={openKmReminderModal}
+              activeOpacity={0.7}
+            >
+              <View style={styles.actionIconContainer}>
+                <Ionicons name="speedometer" size={26} color="#ffffff" />
+              </View>
+              <Text style={styles.actionTitle}>{t('setKmReminder')}</Text>
+              {nextKilometer && (
+                <Text style={styles.actionSubtitle}>{nextKilometer} KM</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* App Language Quick Toggle */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="language-outline" size={22} color="#0052cc" />
+            <Text style={styles.sectionTitle}>Language / भाषा</Text>
+          </View>
+
+          <View style={styles.languageToggleContainer}>
+            <TouchableOpacity
+              style={[
+                styles.languageToggleButton,
+                currentLanguage === 'english' && styles.languageToggleButtonActive
+              ]}
+              onPress={async () => {
+                await AsyncStorage.setItem('appLanguage', 'english');
+                setCurrentLanguage('english');
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="radio-button-on"
+                size={18}
+                color={currentLanguage === 'english' ? '#0052cc' : '#94a3b8'}
+              />
+              <Text
+                style={[
+                  styles.languageToggleLabel,
+                  currentLanguage === 'english' && styles.languageToggleLabelActive
+                ]}
+              >
+                English
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.languageToggleButton,
+                currentLanguage === 'hindi' && styles.languageToggleButtonActive
+              ]}
+              onPress={async () => {
+                await AsyncStorage.setItem('appLanguage', 'hindi');
+                setCurrentLanguage('hindi');
+              }}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name="radio-button-on"
+                size={18}
+                color={currentLanguage === 'hindi' ? '#0052cc' : '#94a3b8'}
+              />
+              <Text
+                style={[
+                  styles.languageToggleLabel,
+                  currentLanguage === 'hindi' && styles.languageToggleLabelActive
+                ]}
+              >
+                हिंदी (Hindi)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Staff Management Section */}
         {role === 'centeradmin' && (
-          <>
+          <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
+              <Ionicons name="people-outline" size={22} color="#0052cc" />
               <Text style={styles.sectionTitle}>{t('staffManagement')}</Text>
             </View>
-            <View style={styles.listContainer}>
-              {staffMembers.map((staff) => (
-                <View key={staff.id} style={styles.listItem}>
-                  <View style={styles.listItemContent}>
-                    <Text style={styles.listItemTitle}>{staff.email}</Text>
-                    <Text style={styles.listItemSubtitle}>Phone: {staff.phone_number}</Text>
-                    <Text style={styles.listItemSubtitle}>Username: {staff.username}</Text>
-                    <Text style={styles.listItemSubtitle}>Role: {staff.role_display}</Text>
+
+            {staffMembers.length > 0 ? (
+              staffMembers.map((staff) => (
+                <View key={staff.id} style={styles.staffCard}>
+                  <View style={styles.staffAvatar}>
+                    <Text style={styles.staffAvatarText}>
+                      {staff.name ? staff.name.charAt(0).toUpperCase() : staff.email.charAt(0).toUpperCase()}
+                    </Text>
                   </View>
-                  <TouchableOpacity 
-                    style={[styles.listItemAction, styles.deleteAction]}
+                  <View style={styles.staffInfo}>
+                    <Text style={styles.staffEmail} numberOfLines={1}>
+                      {staff.name || staff.email}
+                    </Text>
+                    <View style={styles.staffDetails}>
+                      <MaterialIcons name="phone" size={14} color="#64748b" />
+                      <Text style={styles.staffDetailText} numberOfLines={1}>
+                        {staff.phone || 'N/A'}
+                      </Text>
+                    </View>
+                    <View style={styles.roleBadge}>
+                      <Text style={styles.roleBadgeText}>Technician</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.deleteButton}
                     onPress={() => confirmDeleteStaff(staff)}
+                    activeOpacity={0.7}
                   >
-                    <MaterialIcons name="delete" size={20} color="#dc2626" />
+                    <Ionicons name="trash-outline" size={20} color="#ef4444" />
                   </TouchableOpacity>
                 </View>
-              ))}
-            </View>
-
-            {/* Add Staff Modal */}
-            <Modal
-              visible={isStaffModalVisible}
-              animationType="slide"
-              transparent={true}
-              onRequestClose={() => {
-                setStaffModalVisible(false);
-                resetStaffForm();
-              }}
-            >
-              <KeyboardAvoidingView 
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={styles.modalContainer}
-                keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-              >
-                <View style={styles.modalContent}>
-                  <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>{t('addNewStaff')}</Text>
-                    <TouchableOpacity onPress={() => {
-                      setStaffModalVisible(false);
-                      resetStaffForm();
-                    }}>
-                      <MaterialIcons name="close" size={24} color="#64748b" />
-                    </TouchableOpacity>
-                  </View>
-                  <ScrollView style={styles.modalScroll}>
-                    <View style={styles.inputContainer}>
-                      <Text style={styles.inputLabel}>{t('email')}</Text>
-                      <TextInput
-                        style={styles.input}
-                        placeholder={t('enterStaffEmail')}
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        value={currentStaff.email}
-                        onChangeText={(text) => setCurrentStaff({...currentStaff, email: text})}
-                      />
-                    </View>
-                    <View style={styles.inputContainer}>
-                      <Text style={styles.inputLabel}>{t('phoneNumber')}</Text>
-                      <TextInput
-                        style={styles.input}
-                        placeholder={t('enterPhoneNumber')}
-                        keyboardType="phone-pad"
-                        maxLength={10}
-                        value={currentStaff.phone_number}
-                        onChangeText={(text) => setCurrentStaff({...currentStaff, phone_number: text})}
-                      />
-                    </View>
-                    <View style={styles.inputContainer}>
-                      <Text style={styles.inputLabel}>{t('password')}</Text>
-                      <TextInput
-                        style={styles.input}
-                        placeholder={t('enterPassword')}
-                        secureTextEntry
-                        value={currentStaff.password}
-                        onChangeText={(text) => {
-                          setCurrentStaff({...currentStaff, password: text});
-                          setPasswordError('');
-                        }}
-                      />
-                    </View>
-                    <View style={styles.inputContainer}>
-                      <Text style={styles.inputLabel}>{t('confirmPassword')}</Text>
-                      <TextInput
-                        style={[styles.input, passwordError ? styles.inputError : null]}
-                        placeholder={t('confirmPasswordPlaceholder')}
-                        secureTextEntry
-                        value={currentStaff.confirm_password}
-                        onChangeText={(text) => {
-                          setCurrentStaff({...currentStaff, confirm_password: text});
-                          setPasswordError('');
-                        }}
-                      />
-                      {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
-                    </View>
-                  </ScrollView>
-                  <TouchableOpacity 
-                    style={[styles.modalButton, isAddingStaff ? styles.disabledButton : null]}
-                    onPress={handleAddStaff}
-                    disabled={isAddingStaff}
-                  >
-                    {isAddingStaff ? (
-                      <ActivityIndicator color="#fff" size="small" />
-                    ) : (
-                      <Text style={styles.modalButtonText}>{t('addStaff')}</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </KeyboardAvoidingView>
-            </Modal>
-
-            {/* Delete Confirmation Modal */}
-            <Modal
-              visible={isDeleteModalVisible}
-              animationType="fade"
-              transparent={true}
-              onRequestClose={() => {
-                setDeleteModalVisible(false);
-                setStaffToDelete(null);
-              }}
-            >
-              <View style={styles.confirmModalContainer}>
-                <View style={styles.confirmModalContent}>
-                  <View style={styles.warningIconContainer}>
-                    <MaterialIcons name="warning" size={48} color="#f59e0b" />
-                  </View>
-                  <Text style={styles.confirmTitle}>{t('confirmDelete')}</Text>
-                  <Text style={styles.confirmMessage}>
-                    {t('deleteStaffConfirm')}
-                  </Text>
-                  <Text style={styles.warningMessage}>
-                    {staffToDelete?.email}
-                  </Text>
-                  <Text style={styles.confirmMessage}>
-                    {t('deleteStaffWarning')}
-                  </Text>
-                  <View style={styles.modalButtonRow}>
-                    <TouchableOpacity 
-                      style={styles.cancelButton}
-                      onPress={() => {
-                        setDeleteModalVisible(false);
-                        setStaffToDelete(null);
-                      }}
-                    >
-                      <Text style={styles.cancelButtonText}>{t('cancel')}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity 
-                      style={[styles.deleteButton, isDeletingStaff ? styles.disabledButton : null]}
-                      onPress={handleDeleteStaff}
-                      disabled={isDeletingStaff}
-                    >
-                      {isDeletingStaff ? (
-                        <ActivityIndicator color="#fff" size="small" />
-                      ) : (
-                        <Text style={styles.deleteButtonText}>{t('delete')}</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
+              ))
+            ) : (
+              <View style={styles.emptyState}>
+                <Ionicons name="people" size={40} color="#cbd5e1" />
+                <Text style={styles.emptyStateText}>{t('noStaff')}</Text>
               </View>
-            </Modal>
-
-            {/* Reminder Settings Modal */}
-            <Modal
-              visible={isReminderModalVisible}
-              animationType="slide"
-              transparent={true}
-              onRequestClose={() => setReminderModalVisible(false)}
-            >
-              <View style={styles.modalContainer}>
-                <View style={styles.modalContent}>
-                  <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>{t('reminderSettings')}</Text>
-                    <TouchableOpacity onPress={() => setReminderModalVisible(false)}>
-                      <MaterialIcons name="close" size={24} color="#64748b" />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.reminderSection}>
-                    <Text style={styles.reminderLabel}>{t('privateVehicles')}</Text>
-                    <View style={styles.reminderOptions}>
-                      {['3', '6', '9', '12'].map((month) => (
-                        <TouchableOpacity
-                          key={`private-${month}`}
-                          style={[
-                            styles.reminderOption,
-                            reminderSettings.private === month && styles.reminderOptionSelected
-                          ]}
-                          onPress={() => setReminderSettings({...reminderSettings, private: month})}
-                        >
-                          <Text style={[
-                            styles.reminderOptionText,
-                            reminderSettings.private === month && styles.reminderOptionTextSelected
-                          ]}>
-                            {month} {t('months')}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-                  <View style={styles.reminderSection}>
-                    <Text style={styles.reminderLabel}>{t('taxiVehicles')}</Text>
-                    <View style={styles.reminderOptions}>
-                      {['1', '3', '6', '9', '12'].map((month) => (
-                        <TouchableOpacity
-                          key={`taxi-${month}`}
-                          style={[
-                            styles.reminderOption,
-                            reminderSettings.taxi === month && styles.reminderOptionSelected
-                          ]}
-                          onPress={() => setReminderSettings({...reminderSettings, taxi: month})}
-                        >
-                          <Text style={[
-                            styles.reminderOptionText,
-                            reminderSettings.taxi === month && styles.reminderOptionTextSelected
-                          ]}>
-                            {month} {t('months')}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-                  <TouchableOpacity 
-                    style={styles.modalButton}
-                    onPress={handleSaveReminderSettings}
-                  >
-                    <Text style={styles.modalButtonText}>{t('saveSettings')}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </Modal>
-
-            {/* Success Confirmation Modal */}
-            <Modal
-              visible={isConfirmModalVisible}
-              animationType="fade"
-              transparent={true}
-              onRequestClose={() => setConfirmModalVisible(false)}
-            >
-              <View style={styles.confirmModalContainer}>
-                <View style={styles.confirmModalContent}>
-                  <View style={styles.successIconContainer}>
-                    <MaterialIcons name="check-circle" size={48} color="#16a34a" />
-                  </View>
-                  <Text style={styles.confirmTitle}>{t('staffAddedSuccess')}</Text>
-                  <Text style={styles.confirmMessage}>
-                    {t('staffAddedMessage')}
-                  </Text>
-                  <TouchableOpacity 
-                    style={styles.confirmButton}
-                    onPress={() => setConfirmModalVisible(false)}
-                  >
-                    <Text style={styles.confirmButtonText}>{t('ok')}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </Modal>
-          </>
+            )}
+          </View>
         )}
 
-        {/* KM Reminder Modal */}
-        <Modal
-          visible={isKmReminderModalVisible}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => {
-            setKmReminderModalVisible(false);
-            setTempKmInput('');
-          }}
+        {/* Premium Logout Sign Out Button */}
+        <TouchableOpacity
+          style={styles.premiumLogoutButton}
+          onPress={handleLogout}
+          activeOpacity={0.8}
         >
-          <KeyboardAvoidingView 
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalContainer}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-          >
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{t('nextKmAlignment')}</Text>
-                <TouchableOpacity onPress={() => {
-                  setKmReminderModalVisible(false);
-                  setTempKmInput('');
-                }}>
-                  <MaterialIcons name="close" size={24} color="#64748b" />
-                </TouchableOpacity>
-              </View>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>{t('nextKmAlignment')}</Text>
+          <Ionicons name="log-out-outline" size={20} color="#ef4444" style={{ marginRight: 8 }} />
+          <Text style={styles.premiumLogoutButtonText}>{t('logout') || 'Sign Out'}</Text>
+        </TouchableOpacity>
+      </ScrollView>
+              
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={isEditModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t('editProfile')}</Text>
+              <TouchableOpacity
+                onPress={() => setEditModalVisible(false)}
+                style={styles.closeButton}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.modalContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{t('shopName')}</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder={t('enterNextKm')}
-                  keyboardType="numeric"
-                  value={tempKmInput}
-                  onChangeText={setTempKmInput}
+                  value={editData.name}
+                  onChangeText={(text) => setEditData({...editData, name: text})}
+                  placeholder={t('enterShopName')}
+                  placeholderTextColor="#94a3b8"
                 />
               </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{t('email')}</Text>
+                <TextInput
+                  style={[styles.input, emailError && styles.inputError]}
+                  value={editData.email}
+                  onChangeText={(text) => {
+                    setEditData({...editData, email: text});
+                    setEmailError('');
+                  }}
+                  placeholder={t('enterEmail')}
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+                {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{t('phoneNumber')}</Text>
+                <TextInput
+                  style={[styles.input, phoneError && styles.inputError]}
+                  value={editData.phone}
+                  onChangeText={(text) => {
+                    setEditData({...editData, phone: text});
+                    setPhoneError('');
+                  }}
+                  placeholder={t('enterPhone')}
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                />
+                {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{t('address')}</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  value={editData.address}
+                  onChangeText={(text) => setEditData({...editData, address: text})}
+                  placeholder={t('enterAddress')}
+                  placeholderTextColor="#94a3b8"
+                  multiline={true}
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                />
+              </View>
+            </ScrollView>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelModalButton]}
+                onPress={() => setEditModalVisible(false)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.cancelModalButtonText}>{t('cancel')}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modalButton, styles.saveModalButton, isUpdatingProfile && styles.disabledButton]}
+                onPress={handleUpdateProfile}
+                disabled={isUpdatingProfile}
+                activeOpacity={0.7}
+              >
+                {isUpdatingProfile ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <Text style={styles.saveModalButtonText}>{t('saveChanges')}</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Reminder Settings Modal */}
+      <Modal
+        visible={isReminderModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setReminderModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t('reminderSettings')}</Text>
+              <TouchableOpacity
+                onPress={() => setReminderModalVisible(false)}
+                style={styles.closeButton}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.modalContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.reminderSection}>
+                <Text style={styles.reminderLabel}>{t('privateVehicles')}</Text>
+                <View style={styles.chipContainer}>
+                  {['3', '6', '9', '12'].map((month) => (
+                    <TouchableOpacity
+                      key={month}
+                      style={[
+                        styles.chip,
+                        reminderSettings.private === month && styles.chipSelected
+                      ]}
+                      onPress={() => setReminderSettings({...reminderSettings, private: month})}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[
+                        styles.chipText,
+                        reminderSettings.private === month && styles.chipTextSelected
+                      ]}>
+                        {month} {t('months')}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.reminderSection}>
+                <Text style={styles.reminderLabel}>{t('taxiVehicles')}</Text>
+                <View style={styles.chipContainer}>
+                  {['1', '3', '6', '9', '12'].map((month) => (
+                    <TouchableOpacity
+                      key={month}
+                      style={[
+                        styles.chip,
+                        reminderSettings.taxi === month && styles.chipSelected
+                      ]}
+                      onPress={() => setReminderSettings({...reminderSettings, taxi: month})}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[
+                        styles.chipText,
+                        reminderSettings.taxi === month && styles.chipTextSelected
+                      ]}>
+                        {month} {t('months')}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.fullWidthButton]}
+                onPress={handleSaveReminderSettings}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.saveModalButtonText}>{t('saveSettings')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* KM Reminder Modal */}
+      <Modal
+        visible={isKmReminderModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => {
+          setKmReminderModalVisible(false);
+          setTempKmInput('');
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContainer}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t('nextKmAlignment')}</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setKmReminderModalVisible(false);
+                  setTempKmInput('');
+                }}
+                style={styles.closeButton}
+                activeOpacity={0.7}
+              >
+                <MaterialIcons name="close" size={24} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalContent}>
               {nextKilometer && (
-                <View style={styles.currentKmContainer}>
-                  <Text style={styles.currentKmLabel}>
+                <View style={styles.currentKmBadge}>
+                  <MaterialIcons name="speed" size={20} color="#10b981" />
+                  <Text style={styles.currentKmText}>
                     {t('currentKmReminder')}{nextKilometer} KM
                   </Text>
                 </View>
               )}
-              <TouchableOpacity 
-                style={styles.modalButton}
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>{t('enterNextKm')}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={tempKmInput}
+                  onChangeText={setTempKmInput}
+                  placeholder="e.g., 300, 500, 1000"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
+                />
+              </View>
+            </View>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.fullWidthButton]}
                 onPress={handleSaveKmReminder}
+                activeOpacity={0.7}
               >
-                <Text style={styles.modalButtonText}>{t('saveKmReminder')}</Text>
+                <Text style={styles.saveModalButtonText}>{t('saveKmReminder')}</Text>
               </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
-        </Modal>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
-        {/* Edit Profile Modal */}
-        <Modal
-          visible={isEditModalVisible}
-          animationType="slide"
-          transparent={true}
-          onRequestClose={() => setEditModalVisible(false)}
-        >
-          <KeyboardAvoidingView 
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.modalContainer}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-          >
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{t('editProfile')}</Text>
-                <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                  <MaterialIcons name="close" size={24} color="#64748b" />
-                </TouchableOpacity>
-              </View>
-              <ScrollView style={styles.modalScroll}>
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t('email')}</Text>
-                  <TextInput
-                    style={[styles.input, emailError ? styles.inputError : null]}
-                    placeholder={t('enterEmail')}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    value={editData.email}
-                    onChangeText={(text) => {
-                      setEditData({...editData, email: text});
-                      setEmailError('');
-                    }}
-                  />
-                  {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
-                </View>
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t('phoneNumber')}</Text>
-                  <TextInput
-                    style={[styles.input, phoneError ? styles.inputError : null]}
-                    placeholder={t('enterPhone')}
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    value={editData.phone}
-                    onChangeText={(text) => {
-                      setEditData({...editData, phone: text});
-                      setPhoneError('');
-                    }}
-                  />
-                  {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
-                </View>
-                <View style={styles.inputContainer}>
-                  <Text style={styles.inputLabel}>{t('profile')} {t('email')} ({t('shopName')})</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t('enterShopName')}
-                    value={editData.name}
-                    onChangeText={(text) => setEditData({...editData, name: text})}
-                  />
-                </View>
-              </ScrollView>
-              <TouchableOpacity 
-                style={[styles.modalButton, isUpdatingProfile ? styles.disabledButton : null]}
-                onPress={handleUpdateProfile}
-                disabled={isUpdatingProfile}
+      {/* Delete Confirmation Modal */}
+      <Modal
+        visible={isDeleteModalVisible}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => {
+          setDeleteModalVisible(false);
+          setStaffToDelete(null);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.confirmModalContainer}>
+            <View style={styles.warningIconContainer}>
+              <MaterialIcons name="warning" size={64} color="#f59e0b" />
+            </View>
+
+            <Text style={styles.confirmTitle}>{t('confirmDelete')}</Text>
+            <Text style={styles.confirmMessage}>
+              {t('deleteStaffConfirm')}
+            </Text>
+            {staffToDelete && (
+              <Text style={styles.staffEmailHighlight}>{staffToDelete.email}</Text>
+            )}
+            <Text style={styles.warningMessage}>{t('deleteStaffWarning')}</Text>
+
+            <View style={styles.confirmButtonRow}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelModalButton]}
+                onPress={() => {
+                  setDeleteModalVisible(false);
+                  setStaffToDelete(null);
+                }}
+                activeOpacity={0.7}
               >
-                {isUpdatingProfile ? (
-                  <ActivityIndicator color="#fff" size="small" />
+                <Text style={styles.cancelModalButtonText}>{t('cancel')}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modalButton, styles.deleteModalButton, isDeletingStaff && styles.disabledButton]}
+                onPress={handleDeleteStaff}
+                disabled={isDeletingStaff}
+                activeOpacity={0.7}
+              >
+                {isDeletingStaff ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
                 ) : (
-                  <Text style={styles.modalButtonText}>{t('saveChanges')}</Text>
+                  <Text style={styles.deleteModalButtonText}>{t('delete')}</Text>
                 )}
               </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
-        </Modal>
-      </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -995,384 +1019,542 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f8fafc',
   },
+  scrollView: {
+    flex: 1,
+  },
   contentContainer: {
-    padding: 16,
     paddingBottom: 32,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#ffffff',
   },
   loadingText: {
-    marginTop: 12,
+    marginTop: 16,
     fontSize: 16,
     color: '#64748b',
     fontWeight: '500',
   },
-  profileHeader: {
+
+  // Profile Header Card
+  profileHeaderCard: {
+    backgroundColor: '#ffffff',
+    margin: CARD_MARGIN,
+    marginTop: 8,
+    borderRadius: 20,
+    padding: 24,
     alignItems: 'center',
-    marginBottom: 24,
-    paddingTop: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  avatarContainer: {
+    marginBottom: 16,
+  },
+  avatarGradient: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#e6f0ff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#0052cc',
+    shadowColor: '#0052cc',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
   },
   shopName: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#1e293b',
-    marginBottom: 8,
+    color: '#0f172a',
     textAlign: 'center',
+    marginBottom: 8,
+    paddingHorizontal: 16,
   },
   editProfileButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: '#e6f0ff',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 20,
-    marginBottom: 8,
+    marginBottom: 20,
   },
   editProfileButtonText: {
     fontSize: 14,
-    color: '#2563eb',
-    marginLeft: 4,
-    fontWeight: '500',
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  rating: {
-    fontSize: 14,
-    color: '#475569',
+    color: '#0052cc',
     marginLeft: 6,
-    fontWeight: '500',
+    fontWeight: '600',
   },
-  detailsCard: {
-    backgroundColor: '#ffffff',
+  statsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
     borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingVertical: 8,
-  },
-  detailText: {
-    fontSize: 16,
-    color: '#1e293b',
-    marginLeft: 12,
-    flex: 1,
-    fontWeight: '500',
-  },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 24,
-  },
-  actionButton: {
-    flex: 1,
-    minWidth: 140,
-    borderRadius: 12,
     padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    width: '100%',
   },
-  reminderButton: {
-    backgroundColor: '#2563eb',
-  },
-  kmReminderButton: {
-    backgroundColor: '#16a34a',
-  },
-  addStaffButton: {
-    backgroundColor: '#7c3aed',
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 8,
-  },
-  kmReminderContent: {
+  statItem: {
     flex: 1,
     alignItems: 'center',
   },
-  kmCurrentText: {
-    color: '#fff',
-    fontSize: 11,
-    opacity: 0.9,
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  currentKmContainer: {
-    backgroundColor: '#f1f5f9',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    alignItems: 'center',
-  },
-  currentKmLabel: {
-    fontSize: 14,
-    color: '#475569',
-    fontWeight: '500',
-  },
-  sectionHeader: {
-    marginBottom: 16,
-    marginTop: 8,
-  },
-  sectionTitle: {
-    fontSize: 20,
+  statValue: {
+    fontSize: 22,
     fontWeight: '700',
-    color: '#1e293b',
-  },
-  listContainer: {
-    marginBottom: 24,
-  },
-  listItem: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  listItemContent: {
-    flex: 1,
-  },
-  listItemTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1e293b',
-    marginBottom: 6,
-  },
-  listItemSubtitle: {
-    fontSize: 14,
-    color: '#64748b',
+    color: '#0f172a',
+    marginTop: 8,
     marginBottom: 4,
   },
-  listItemAction: {
-    padding: 10,
-    borderRadius: 12,
-    backgroundColor: '#f1f5f9',
+  statLabel: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '500',
   },
-  deleteAction: {
-    backgroundColor: '#fee2e2',
+  statDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: '#e2e8f0',
   },
-  modalContainer: {
-    flex: 1,
+
+  // Section Card
+  sectionCard: {
+    backgroundColor: '#ffffff',
+    margin: CARD_MARGIN,
+    marginTop: 0,
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginLeft: 10,
+  },
+
+  // Detail Items
+  detailItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#f8fafc',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    padding: 16,
+    marginRight: 12,
   },
-  modalContent: {
-    width: '90%',
-    maxWidth: 400,
-    backgroundColor: '#ffffff',
+  detailTextContainer: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  detailLabel: {
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 4,
+    fontWeight: '500',
+  },
+  detailText: {
+    fontSize: 15,
+    color: '#0f172a',
+    fontWeight: '500',
+  },
+
+  // Action Grid
+  actionGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  actionCard: {
+    flex: 1,
     borderRadius: 16,
-    overflow: 'hidden',
-    maxHeight: '85%',
+    padding: 20,
+    alignItems: 'center',
+    minHeight: 120,
+    justifyContent: 'center',
   },
-  modalScroll: {
-    maxHeight: Platform.OS === 'ios' ? 400 : 350,
-    paddingHorizontal: 20,
+  primaryAction: {
+    backgroundColor: '#2563eb',
+  },
+  successAction: {
+    backgroundColor: '#10b981',
+  },
+  actionIconContainer: {
+    marginBottom: 12,
+  },
+  actionTitle: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  actionSubtitle: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 6,
+    opacity: 0.9,
+  },
+
+  // Staff Card
+  staffCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 12,
+  },
+  staffAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#dbeafe',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  staffAvatarText: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#2563eb',
+  },
+  staffInfo: {
+    flex: 1,
+  },
+  staffEmail: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0f172a',
+    marginBottom: 6,
+  },
+  staffDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  staffDetailText: {
+    fontSize: 13,
+    color: '#64748b',
+    marginLeft: 6,
+    flex: 1,
+  },
+  roleBadge: {
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    alignSelf: 'flex-start',
+    marginTop: 6,
+  },
+  roleBadgeText: {
+    fontSize: 12,
+    color: '#2563eb',
+    fontWeight: '600',
+  },
+  deleteButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#fef2f2',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyStateText: {
+    fontSize: 15,
+    color: '#94a3b8',
+    marginTop: 16,
+    fontWeight: '500',
+  },
+
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContainer: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '90%',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 20,
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: '#f1f5f9',
   },
   modalTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#1e293b',
+    color: '#0f172a',
   },
-  inputContainer: {
-    marginBottom: 16,
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f8fafc',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    padding: 20,
+    maxHeight: 400,
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    padding: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    gap: 12,
+  },
+
+  // Input Styles
+  inputGroup: {
+    marginBottom: 20,
   },
   inputLabel: {
     fontSize: 14,
+    fontWeight: '600',
     color: '#475569',
     marginBottom: 8,
-    fontWeight: '500',
   },
   input: {
     borderWidth: 1,
     borderColor: '#e2e8f0',
     borderRadius: 12,
-    padding: 12,
-    fontSize: 16,
+    padding: 14,
+    fontSize: 15,
     backgroundColor: '#f8fafc',
+    color: '#0f172a',
+  },
+  textArea: {
+    minHeight: 100,
+    paddingTop: 14,
+    textAlignVertical: 'top',
   },
   inputError: {
-    borderColor: '#dc2626',
-  },
-  modalButton: {
-    backgroundColor: '#2563eb',
-    borderRadius: 12,
-    padding: 14,
-    alignItems: 'center',
-    margin: 20,
-  },
-  disabledButton: {
-    backgroundColor: '#94a3b8',
-    opacity: 0.7,
-  },
-  modalButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
+    borderColor: '#ef4444',
   },
   errorText: {
-    color: '#dc2626',
-    fontSize: 12,
+    color: '#ef4444',
+    fontSize: 13,
     marginTop: 6,
     fontWeight: '500',
   },
-  reminderSection: {
-    marginBottom: 20,
-    paddingHorizontal: 20,
+
+  // Button Styles
+  modalButton: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 52,
   },
-  reminderLabel: {
+  fullWidthButton: {
+    flex: 1,
+  },
+  saveModalButton: {
+    backgroundColor: '#2563eb',
+  },
+  saveModalButtonText: {
+    color: '#ffffff',
     fontSize: 16,
     fontWeight: '600',
-    color: '#1e293b',
+  },
+  cancelModalButton: {
+    backgroundColor: '#f1f5f9',
+  },
+  cancelModalButtonText: {
+    color: '#475569',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  deleteModalButton: {
+    backgroundColor: '#ef4444',
+  },
+  deleteModalButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+
+  // Reminder Settings
+  reminderSection: {
+    marginBottom: 24,
+  },
+  reminderLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0f172a',
     marginBottom: 12,
   },
-  reminderOptions: {
+  chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
   },
-  reminderOption: {
+  chip: {
     paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingHorizontal: 18,
+    borderRadius: 20,
     backgroundColor: '#f1f5f9',
-    minWidth: 80,
-    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
-  reminderOptionSelected: {
-    backgroundColor: '#2563eb',
+  chipSelected: {
+    backgroundColor: '#dbeafe',
+    borderColor: '#2563eb',
   },
-  reminderOptionText: {
-    color: '#1e293b',
+  chipText: {
     fontSize: 14,
-    fontWeight: '500',
-  },
-  reminderOptionTextSelected: {
-    color: '#fff',
     fontWeight: '600',
+    color: '#475569',
   },
-  confirmModalContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  chipTextSelected: {
+    color: '#2563eb',
+  },
+
+  // KM Reminder
+  currentKmBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    padding: 16,
+    backgroundColor: '#f0fdf4',
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 20,
   },
-  confirmModalContent: {
-    width: '90%',
-    maxWidth: 350,
+  currentKmText: {
+    fontSize: 14,
+    color: '#10b981',
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+
+  // Confirm Modal
+  confirmModalContainer: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 24,
+    borderRadius: 24,
+    padding: 28,
+    margin: 20,
     alignItems: 'center',
   },
   warningIconContainer: {
-    marginBottom: 16,
-  },
-  successIconContainer: {
-    marginBottom: 16,
+    marginBottom: 20,
   },
   confirmTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
-    color: '#1e293b',
+    color: '#0f172a',
     marginBottom: 12,
     textAlign: 'center',
   },
   confirmMessage: {
-    fontSize: 16,
-    color: '#475569',
+    fontSize: 15,
+    color: '#64748b',
     textAlign: 'center',
     marginBottom: 12,
     lineHeight: 22,
   },
-  warningMessage: {
-    fontSize: 16,
-    color: '#dc2626',
+  staffEmailHighlight: {
+    fontSize: 15,
+    color: '#2563eb',
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
-  modalButtonRow: {
+  warningMessage: {
+    fontSize: 14,
+    color: '#ef4444',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  confirmButtonRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     width: '100%',
     gap: 12,
   },
-  cancelButton: {
+  languageToggleContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+  },
+  languageToggleButton: {
     flex: 1,
-    backgroundColor: '#e2e8f0',
-    borderRadius: 12,
-    padding: 14,
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  cancelButtonText: {
-    color: '#1e293b',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  deleteButton: {
-    flex: 1,
-    backgroundColor: '#dc2626',
-    borderRadius: 12,
+    gap: 8,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
     padding: 14,
-    alignItems: 'center',
   },
-  deleteButtonText: {
-    color: '#fff',
-    fontSize: 16,
+  languageToggleButtonActive: {
+    borderColor: '#0052cc',
+    backgroundColor: '#f5f9ff',
+  },
+  languageToggleLabel: {
+    fontSize: 14,
     fontWeight: '600',
+    color: '#64748b',
   },
-  confirmButton: {
-    backgroundColor: '#16a34a',
-    borderRadius: 12,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
+  languageToggleLabelActive: {
+    color: '#0052cc',
+    fontWeight: '700',
+  },
+  premiumLogoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#ef4444',
+    borderRadius: 16,
+    padding: 16,
+    margin: CARD_MARGIN,
     marginTop: 12,
+    marginBottom: 40,
+    backgroundColor: '#fffdfd',
   },
-  confirmButtonText: {
-    color: '#fff',
+  premiumLogoutButtonText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
+    color: '#ef4444',
   },
 });

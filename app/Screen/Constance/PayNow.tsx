@@ -11,6 +11,8 @@ import {
   View
 } from 'react-native';
 import { getPaymentPlans } from '../../api/Services/Payment';
+import { useAuth } from '../../api/Auth/authContext';
+import { Ionicons } from '@expo/vector-icons';
 
 // Type definitions for better type safety
 interface Plan {
@@ -25,6 +27,7 @@ interface Plan {
 }
 
 export default function PayNow() {
+  const { logout } = useAuth();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,6 +37,31 @@ export default function PayNow() {
   const isMountedRef = useRef(true);
   const abortControllerRef = useRef<AbortController | null>(null);
   const fetchAttemptRef = useRef(0);
+
+  const handleLogout = useCallback(async () => {
+    Alert.alert(
+      'Log Out',
+      'Are you sure you want to log out and choose another account/option?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log Out',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (logout) {
+                await logout();
+                router.replace('/Screen/Owner/Login');
+              }
+            } catch (err) {
+              console.error('Logout error:', err);
+              Alert.alert('Error', 'Failed to log out. Please try again.');
+            }
+          }
+        }
+      ]
+    );
+  }, [logout, router]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -388,7 +416,17 @@ export default function PayNow() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Choose Your Plan</Text>
+        <View style={styles.headerTop}>
+          <Text style={styles.title}>Choose Your Plan</Text>
+          <TouchableOpacity 
+            style={styles.logoutButton} 
+            onPress={handleLogout}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="log-out-outline" size={18} color="#EF4444" />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={styles.subtitle}>Select the perfect plan for your needs</Text>
       </View>
       
@@ -450,22 +488,43 @@ const styles = StyleSheet.create({
   header: { 
     paddingHorizontal: 20, 
     paddingTop: 40, 
-    paddingBottom: 20, 
+    paddingBottom: 16, 
     backgroundColor: '#FFFFFF', 
     borderBottomWidth: 1, 
     borderBottomColor: '#E2E8F0' 
   },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   title: { 
-    fontSize: 28, 
+    fontSize: 24, 
     fontWeight: 'bold', 
-    color: '#1A202C', 
-    textAlign: 'center', 
-    marginBottom: 8 
+    color: '#1A202C',
+    flex: 1,
+    marginRight: 10,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+  },
+  logoutText: {
+    color: '#EF4444',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 4,
   },
   subtitle: { 
-    fontSize: 16, 
+    fontSize: 14, 
     color: '#64748B', 
-    textAlign: 'center' 
   },
   centerContainer: { 
     flex: 1, 

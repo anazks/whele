@@ -5,8 +5,9 @@ import axios from 'axios';
 
 const axiosInstance = axios.create({
 
-//https://wheel.byteboot.in/
-  baseURL: 'https://wheel.byteboot.in/', // ⬅️ Replace with your real API base URL
+  // PRODUCTION: https://wheel.byteboot.in/
+  // LOCAL DEV: Use PC's network IP + port 8000 (run Django with: python manage.py runserver 0.0.0.0:8000)
+  baseURL: 'https://wheel.byteboot.in/', // ⬅️ Local network IP — port 8000 required!
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',

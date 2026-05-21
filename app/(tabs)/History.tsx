@@ -1,4 +1,3 @@
-
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useRef, useState } from 'react';
@@ -17,6 +16,8 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Dimensions,
+  SafeAreaView,
 } from 'react-native';
 import { getServices } from '../api/Services/management';
 
@@ -35,6 +36,8 @@ interface Service {
   performed_by_name?: string;
   service_center_name?: string;
   description?: string;
+  kilometer?: string | number;
+  next_kilometer?: string | number;
   next_service_due_date?: string;
 }
 
@@ -74,7 +77,32 @@ export default function History() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [filterType, setFilterType] = useState<'all' | 'alignment' | 'balancing' | 'other'>('all');
+  const [sortBy, setSortBy] = useState<'date_desc' | 'date_asc' | 'price_desc' | 'price_asc'>('date_desc');
+  const [showSortModal, setShowSortModal] = useState(false);
   const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  const screenWidth = Dimensions.get('window').width;
+  const sidebarAnim = useRef(new Animated.Value(screenWidth)).current;
+
+  const openSortModal = () => {
+    setShowSortModal(true);
+    Animated.timing(sidebarAnim, {
+      toValue: 0,
+      duration: 300,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeSortModal = () => {
+    Animated.timing(sidebarAnim, {
+      toValue: screenWidth,
+      duration: 250,
+      easing: Easing.in(Easing.ease),
+      useNativeDriver: true,
+    }).start(() => setShowSortModal(false));
+  };
 
   const fetchServices = async (retries = 3) => {
     try {
@@ -96,12 +124,6 @@ export default function History() {
       } else {
         throw new Error('Invalid response structure');
       }
-
-      // Process services data and always generate next_service_due_date
-      servicesData = servicesData.map(service => ({
-        ...service,
-        next_service_due_date: generateNextServiceDate(service.service_date),
-      }));
 
       setServices(servicesData);
     } catch (error: any) {
@@ -133,11 +155,7 @@ export default function History() {
 
   const openModal = (service: Service) => {
     console.log('Opening modal with service:', service);
-    const processedService = {
-      ...service,
-      next_service_due_date: service.next_service_due_date || generateNextServiceDate(service.service_date),
-    };
-    setSelectedService(processedService);
+    setSelectedService(service);
     setIsModalVisible(true);
     fadeAnim.setValue(0);
     Animated.timing(fadeAnim, {
@@ -163,43 +181,74 @@ export default function History() {
 
     const vehicleNumber = service.vehicle_number || '';
     const customerName = service.customer_name || '';
+    const serviceType = service.service_type_display || '';
     const searchTerm = searchQuery.toLowerCase();
 
     const matchesSearch =
       vehicleNumber.toLowerCase().includes(searchTerm) ||
       customerName.toLowerCase().includes(searchTerm);
+
+    if (filterType === 'all') return matchesSearch;
+
+    if (filterType === 'alignment') {
+      return matchesSearch && serviceType.toLowerCase().includes('alignment');
+    }
+    if (filterType === 'balancing') {
+      return matchesSearch && serviceType.toLowerCase().includes('balancing');
+    }
+    if (filterType === 'other') {
+      return (
+        matchesSearch &&
+        !serviceType.toLowerCase().includes('alignment') &&
+        !serviceType.toLowerCase().includes('balancing')
+      );
+    }
+
     return matchesSearch;
   });
 
-  const sortedServices = [...filteredServices].sort(
-    (a, b) => new Date(b.service_date || b.created_at).getTime() - new Date(a.service_date || a.created_at).getTime(),
-  );
+  const sortedServices = [...filteredServices].sort((a, b) => {
+    if (sortBy === 'date_desc') {
+      return new Date(b.service_date || b.created_at).getTime() - new Date(a.service_date || a.created_at).getTime();
+    }
+    if (sortBy === 'date_asc') {
+      return new Date(a.service_date || a.created_at).getTime() - new Date(b.service_date || b.created_at).getTime();
+    }
+    if (sortBy === 'price_desc') {
+      const priceA = parseFloat(a.price || '0');
+      const priceB = parseFloat(b.price || '0');
+      return priceB - priceA;
+    }
+    if (sortBy === 'price_asc') {
+      const priceA = parseFloat(a.price || '0');
+      const priceB = parseFloat(b.price || '0');
+      return priceA - priceB;
+    }
+    return 0;
+  });
 
-  const handleShare = async () => {
+  const handleShareItem = async (service: Service) => {
     try {
-      if (!selectedService) return;
+      if (!service) return;
 
-      const nextServiceDate = selectedService.next_service_due_date
-        ? new Date(selectedService.next_service_due_date).toLocaleDateString()
-        : new Date(generateNextServiceDate(selectedService.service_date)).toLocaleDateString();
-
-      const serviceDate = selectedService.service_date
-        ? new Date(selectedService.service_date).toLocaleDateString()
+      const serviceDate = service.service_date
+        ? new Date(service.service_date).toLocaleDateString()
         : 'N/A';
 
       const message = `🚗 Service Details:
 ━━━━━━━━━━━━━━━━━━
-🏷️ Vehicle: ${selectedService.vehicle_number || 'N/A'}
-👤 Customer: ${selectedService.customer_name || 'N/A'}
-🔧 Service: ${getServiceTypeDisplay(selectedService.service_type_display)}
-📅 Date: ${serviceDate}
-💰 Amount: ₹${selectedService.price || '0'}
+🏷️ Vehicle: ${service.vehicle_number || 'N/A'}
+👤 Customer: ${service.customer_name || 'N/A'}
+🔧 Service: ${getServiceTypeDisplay(service.service_type_display)}
+📅 ServiceDate: ${serviceDate}
+🛣️ Current KM: ${service.kilometer || 'N/A'}
+🔜 Next Service KM: ${service.next_kilometer || 'N/A'}
+💰 Amount: ₹${service.price || '0'}
 ✅ Status: Completed
-📆 Next Service Due: ${nextServiceDate}
 ━━━━━━━━━━━━━━━━━━
 Thank you for choosing our service! 🙏`;
 
-      const phoneNumber = selectedService.customer_phone;
+      const phoneNumber = service.customer_phone;
       if (!phoneNumber) {
         Alert.alert('Error', 'Customer phone number not available');
         return;
@@ -243,6 +292,12 @@ Thank you for choosing our service! 🙏`;
     }
   };
 
+  const handleShare = async () => {
+    if (selectedService) {
+      await handleShareItem(selectedService);
+    }
+  };
+
   const renderServiceItem = ({ item }: { item: Service }) => {
     if (!item) return null;
 
@@ -275,7 +330,29 @@ Thank you for choosing our service! 🙏`;
           <Text style={styles.dateText}>
             {item.service_date ? new Date(item.service_date).toLocaleDateString() : 'N/A'}
           </Text>
-          <Text style={styles.amountText}>₹{item.price || '0'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={styles.amountText}>₹{item.price || '0'}</Text>
+            {item.customer_phone && (
+              <TouchableOpacity
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: '#ecfdf5',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  marginLeft: 10,
+                }}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  handleShareItem(item);
+                }}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="logo-whatsapp" size={16} color="#059669" />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </TouchableOpacity>
     );
@@ -291,25 +368,50 @@ Thank you for choosing our service! 🙏`;
   }
 
   return (
-    <View style={styles.container}>
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <MaterialIcons name="search" size={20} color="#666" />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search by vehicle or customer"
-          placeholderTextColor="#999"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          returnKeyType="search"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <MaterialIcons name="clear" size={20} color="#666" />
-          </TouchableOpacity>
-        )}
+    <SafeAreaView style={styles.container}>
+      {/* Search and Filters Bar */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 12 }}>
+        <View style={[styles.searchContainer, { flex: 1, marginVertical: 0, marginRight: 10 }]}>
+          <MaterialIcons name="search" size={20} color="#64748b" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search by vehicle or customer"
+            placeholderTextColor="#94a3b8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <MaterialIcons name="clear" size={20} color="#64748b" />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Filter Toggle Button */}
+        <TouchableOpacity
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 14,
+            backgroundColor: '#ffffff',
+            borderWidth: 1.5,
+            borderColor: '#e2e8f0',
+            justifyContent: 'center',
+            alignItems: 'center',
+            shadowColor: '#0f172a',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.04,
+            shadowRadius: 12,
+            elevation: 3,
+          }}
+          onPress={openSortModal}
+          activeOpacity={0.7}
+        >
+          <MaterialIcons name="tune" size={22} color="#0052cc" />
+        </TouchableOpacity>
       </View>
 
       {/* Services List */}
@@ -391,6 +493,8 @@ Thank you for choosing our service! 🙏`;
                           : 'N/A'
                       }
                     />
+                    <DetailRow label="Current KM:" value={selectedService.kilometer?.toString()} />
+                    <DetailRow label="Next Service KM:" value={selectedService.next_kilometer?.toString()} />
                     <DetailRow
                       label="Date of Entry:"
                       value={
@@ -402,16 +506,6 @@ Thank you for choosing our service! 🙏`;
                     <DetailRow label="Technician:" value={selectedService.performed_by_name} />
                     <DetailRow label="Service Center:" value={selectedService.service_center_name} />
                     <DetailRow label="Description:" value={selectedService.description} />
-                    <DetailRow
-                      label="Next Service Due:"
-                      value={
-                        selectedService.next_service_due_date
-                          ? new Date(selectedService.next_service_due_date).toLocaleDateString()
-                          : new Date(
-                              generateNextServiceDate(selectedService.service_date),
-                            ).toLocaleDateString()
-                      }
-                    />
                     <View style={styles.detailRow}>
                       <Text style={styles.detailLabel}>Amount:</Text>
                       <Text style={[styles.detailValue, styles.amountValue]}>
@@ -435,7 +529,141 @@ Thank you for choosing our service! 🙏`;
           </Animated.View>
         </TouchableOpacity>
       </Modal>
-    </View>
+
+      {/* Sort & Filter Sidebar Drawer Modal */}
+      <Modal
+        visible={showSortModal}
+        transparent={true}
+        animationType="none"
+        onRequestClose={closeSortModal}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={closeSortModal}
+        >
+          <Animated.View
+            style={[
+              styles.sidebarContainer,
+              {
+                transform: [{ translateX: sidebarAnim }],
+              },
+            ]}
+          >
+            <SafeAreaView style={{ flex: 1 }}>
+              <TouchableOpacity activeOpacity={1} style={{ flex: 1 }}>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {/* Header */}
+                <View style={[styles.modalHeader, { borderBottomWidth: 0, marginBottom: 10, paddingBottom: 0 }]}>
+                  <Text style={[styles.modalTitle, { fontSize: 20 }]}>Filters & Sort</Text>
+                  <TouchableOpacity onPress={closeSortModal} style={styles.closeButton}>
+                    <MaterialIcons name="close" size={24} color="#64748b" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Section 1: Sort Options */}
+                <Text style={styles.sidebarSectionTitle}>Sort Services</Text>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setSortBy('date_desc')}
+                >
+                  <Text style={[styles.sortLabel, sortBy === 'date_desc' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Newest First
+                  </Text>
+                  {sortBy === 'date_desc' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setSortBy('date_asc')}
+                >
+                  <Text style={[styles.sortLabel, sortBy === 'date_asc' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Oldest First
+                  </Text>
+                  {sortBy === 'date_asc' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setSortBy('price_desc')}
+                >
+                  <Text style={[styles.sortLabel, sortBy === 'price_desc' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Price: High to Low
+                  </Text>
+                  {sortBy === 'price_desc' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setSortBy('price_asc')}
+                >
+                  <Text style={[styles.sortLabel, sortBy === 'price_asc' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Price: Low to High
+                  </Text>
+                  {sortBy === 'price_asc' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                {/* Section 2: Filter Options */}
+                <Text style={[styles.sidebarSectionTitle, { marginTop: 24 }]}>Service Type</Text>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setFilterType('all')}
+                >
+                  <Text style={[styles.sortLabel, filterType === 'all' && { color: '#0052cc', fontWeight: '700' }]}>
+                    All Services
+                  </Text>
+                  {filterType === 'all' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setFilterType('alignment')}
+                >
+                  <Text style={[styles.sortLabel, filterType === 'alignment' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Wheel Alignment
+                  </Text>
+                  {filterType === 'alignment' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setFilterType('balancing')}
+                >
+                  <Text style={[styles.sortLabel, filterType === 'balancing' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Wheel Balancing
+                  </Text>
+                  {filterType === 'balancing' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sortRow}
+                  onPress={() => setFilterType('other')}
+                >
+                  <Text style={[styles.sortLabel, filterType === 'other' && { color: '#0052cc', fontWeight: '700' }]}>
+                    Other Services
+                  </Text>
+                  {filterType === 'other' && <MaterialIcons name="check" size={20} color="#0052cc" />}
+                </TouchableOpacity>
+
+                {/* Apply Button */}
+                <TouchableOpacity
+                  style={[styles.shareButton, { backgroundColor: '#0052cc', marginTop: 32, shadowColor: '#0052cc' }]}
+                  onPress={closeSortModal}
+                  activeOpacity={0.8}
+                >
+                  <MaterialIcons name="done" size={20} color="#fff" style={{ marginRight: 6 }} />
+                  <Text style={styles.shareButtonText}>Apply Settings</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </TouchableOpacity>
+          </SafeAreaView>
+        </Animated.View>
+        </TouchableOpacity>
+      </Modal>
+
+    </SafeAreaView>
   );
 }
 
@@ -449,34 +677,36 @@ const DetailRow = ({ label, value }: { label: string; value: string | undefined 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f7fa',
+    backgroundColor: '#f8fafc',
     paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingTop: 10,
   },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f7fa',
+    backgroundColor: '#f8fafc',
   },
   loadingText: {
     marginTop: 10,
-    fontSize: 16,
-    color: '#666',
+    fontSize: 15,
+    color: '#64748b',
     fontWeight: '500',
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    marginVertical: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    marginVertical: 16,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
     elevation: 3,
   },
   searchInput: {
@@ -484,42 +714,44 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     marginRight: 8,
     fontSize: 15,
-    color: '#333',
+    color: '#0f172a',
   },
   listContent: {
-    paddingBottom: 30,
+    paddingBottom: 40,
   },
   serviceCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
     padding: 16,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    elevation: 2,
   },
   serviceHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   vehicleInfo: {
     flex: 1,
     marginRight: 12,
   },
   customerName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 4,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 2,
   },
   vehicleNumber: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#555',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0052cc',
     marginBottom: 4,
   },
   vehicleTypeBadge: {
@@ -527,27 +759,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
-    backgroundColor: '#dbeafe',
+    backgroundColor: '#EFF6FF',
   },
   vehicleTypeText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#1e40af',
-  },
-  completedStatus: {
-    backgroundColor: '#e8f5e9',
-    color: '#2e7d32',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    fontSize: 12,
-    fontWeight: '500',
-    textAlign: 'center',
+    color: '#2563EB',
   },
   serviceType: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 8,
+    fontSize: 13,
+    color: '#475569',
+    marginBottom: 12,
     lineHeight: 18,
   },
   serviceFooter: {
@@ -556,14 +778,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dateText: {
-    fontSize: 13,
-    color: '#999',
-    fontWeight: '400',
+    fontSize: 11,
+    color: '#94a3b8',
   },
   amountText: {
     fontSize: 15,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  completedStatus: {
+    backgroundColor: '#ecfdf5',
+    color: '#059669',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#2e7d32',
+    textAlign: 'center',
+    overflow: 'hidden',
   },
   emptyState: {
     flex: 1,
@@ -573,105 +805,147 @@ const styles = StyleSheet.create({
     marginTop: 60,
   },
   emptyText: {
-    fontSize: 16,
-    color: '#999',
+    fontSize: 15,
+    color: '#64748b',
     marginTop: 16,
     textAlign: 'center',
     lineHeight: 22,
+    fontWeight: '500',
   },
   clearSearchButton: {
     marginTop: 16,
     paddingHorizontal: 20,
-    paddingVertical: 8,
-    backgroundColor: '#4a7cff',
-    borderRadius: 20,
+    paddingVertical: 10,
+    backgroundColor: '#0052cc',
+    borderRadius: 12,
   },
   clearSearchText: {
-    color: '#fff',
+    color: '#ffffff',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  sidebarContainer: {
+    width: '80%',
+    height: '100%',
+    backgroundColor: '#ffffff',
+    padding: 24,
+    paddingTop: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: -4, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 24,
+  },
+  sidebarSectionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#64748b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginTop: 20,
+    marginBottom: 6,
   },
   modalContainer: {
-    width: '95%',
-    maxWidth: 500,
-    maxHeight: '90%',
+    width: '100%',
   },
   modalContent: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 20,
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
     width: '100%',
-    maxHeight: '100%',
+    maxHeight: '85%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 20,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
+    marginBottom: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#f1f5f9',
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
+    fontWeight: '700',
+    color: '#0f172a',
+    letterSpacing: -0.3,
   },
   closeButton: {
     padding: 4,
   },
   detailRow: {
     flexDirection: 'row',
-    marginBottom: 12,
-    paddingVertical: 2,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f8fafc',
+  },
+  sortRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#f1f5f9',
+  },
+  sortLabel: {
+    fontSize: 15,
+    color: '#334155',
+    fontWeight: '600',
   },
   detailLabel: {
-    width: '40%',
     fontSize: 14,
-    color: '#666',
-    fontWeight: '500',
+    color: '#64748b',
+    fontWeight: '600',
   },
   detailValue: {
-    flex: 1,
     fontSize: 14,
-    color: '#333',
-    fontWeight: '400',
+    color: '#0f172a',
+    fontWeight: '500',
+    textAlign: 'right',
   },
   amountValue: {
-    fontWeight: '600',
-    color: '#2e7d32',
+    fontWeight: '700',
+    color: '#059669',
   },
   errorText: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#ef4444',
     textAlign: 'center',
     marginTop: 20,
+    fontWeight: '600',
   },
   shareButton: {
     flexDirection: 'row',
-    backgroundColor: '#25D366', // WhatsApp green
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: '#25D366',
+    borderRadius: 14,
+    paddingVertical: 14,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 24,
     shadowColor: '#25D366',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowRadius: 8,
+    elevation: 4,
   },
   shareButtonText: {
-    color: '#fff',
+    color: '#ffffff',
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     marginLeft: 8,
   },
 });
