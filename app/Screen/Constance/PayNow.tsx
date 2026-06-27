@@ -1,8 +1,9 @@
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -62,6 +63,29 @@ export default function PayNow() {
       ]
     );
   }, [logout, router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        Alert.alert(
+          'Exit App',
+          'Are you sure you want to exit the app?',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => null },
+            { text: 'Exit', style: 'destructive', onPress: () => BackHandler.exitApp() }
+          ],
+          { cancelable: true }
+        );
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+
+      return () => {
+        subscription.remove();
+      };
+    }, [])
+  );
 
   // Cleanup on unmount
   useEffect(() => {

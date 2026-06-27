@@ -12,8 +12,7 @@ export const getPaymentPlans = async () => {
 export const createOrder = async ( amount :any) => {
     try {
         console.log('Creating order with amount:', amount);
-        const payload = { amount: parseInt(amount, 10) };
-        console.log('Payload:', payload);
+        const payload = { amount };
         const response = await axios.post('/subscription/create-order/', payload);
         return response;
     } catch (error) {

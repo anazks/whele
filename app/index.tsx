@@ -3,6 +3,7 @@ import { Redirect } from 'expo-router';
 
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { isAccessTokenValid } from './api/Services/TokenExtract';
 
 export default function Index() {
   const [isLoading, setIsLoading] = useState(true);
@@ -11,12 +12,11 @@ export default function Index() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        // Check for token in SecureStore (more secure than AsyncStorage)
-        const token = await AsyncStorage.getItem('accessToken');
-        
-        if (token) {
+        const tokenIsValid = await isAccessTokenValid();
+        if (tokenIsValid) {
           setHasToken(true);
         } else {
+          await AsyncStorage.multiRemove(['accessToken', 'refreshToken']);
           setHasToken(false);
         }
       } catch (error) {

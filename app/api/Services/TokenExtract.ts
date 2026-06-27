@@ -53,6 +53,22 @@ export const ExtractToken = async () => {
   }
 };
 
+export const isTokenValid = (payload: any) => {
+  if (!payload || typeof payload.exp !== 'number') {
+    return false;
+  }
+  return payload.exp * 1000 > Date.now();
+};
+
+export const isAccessTokenValid = async () => {
+  const payload = await ExtractToken();
+  const valid = isTokenValid(payload);
+  if (!valid) {
+    console.log('Access token is invalid or expired');
+  }
+  return valid;
+};
+
 // Alternative version using a library (if you want to install one)
 // You can install: npm install react-native-base64
 /*

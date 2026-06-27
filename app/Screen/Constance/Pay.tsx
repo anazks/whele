@@ -198,7 +198,7 @@ export default function Pay() {
         image: 'https://your-logo-url.com/logo.png',
         order_id,
         key: key_id,
-        amount: Math.round(orderAmount * 100),
+        amount: orderAmount,
         currency: orderCurrency || 'INR',
         name: 'Wheel Alignment Service',
         prefill: {
@@ -244,7 +244,7 @@ export default function Pay() {
         }
       }
     } catch (error) {
-      console.error('Payment error:', error);
+      console.log('Payment error:', error);
       
       if (!isMountedRef.current) return;
 

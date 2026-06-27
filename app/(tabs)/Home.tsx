@@ -3,25 +3,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  Animated,
-  Dimensions,
-  Keyboard,
-  Linking,
-  Modal,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View
+    ActivityIndicator,
+    Alert,
+    Animated,
+    BackHandler,
+    Dimensions,
+    Keyboard,
+    Linking,
+    Modal,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    RefreshControl,
+    ScrollView,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
 } from 'react-native';
 import { getProfile } from '../api/Services/AuthService';
 import { Dashboard, dashBoardMonthly, getCustomer, getCustomerVehicles, getVehicle, upcommingServices } from '../api/Services/management';
-import { ExtractToken } from '../api/Services/TokenExtract';
+import { ExtractToken, isTokenValid } from '../api/Services/TokenExtract';
 import { translations } from '../Languge/Languages';
 import Banner from '../Screen/Component/Banner';
 import SideBar from '../Screen/Component/SideBar';
@@ -124,6 +125,8 @@ export default function Home() {
   const [filteredRecentCustomers, setFilteredRecentCustomers] = useState<Customer[]>([]);
   const [expandedCustomerId, setExpandedCustomerId] = useState<number | null>(null);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [customerToEdit, setCustomerToEdit] = useState<Customer | null>(null);
+  const [showEditCustomer, setShowEditCustomer] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [customerVehicles, setCustomerVehicles] = useState<CustomerVehicle[]>([]);
   const [vehiclesLoading, setVehiclesLoading] = useState(false);
@@ -135,6 +138,46 @@ export default function Home() {
   const t = (key: string) => {
     return translations[currentLanguage][key] || key;
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (selectedCustomer) {
+          handleBackToCustomerList();
+          return true;
+        }
+        if (showAddCustomer) {
+          setShowAddCustomer(false);
+          return true;
+        }
+        if (showEditCustomer) {
+          setShowEditCustomer(false);
+          return true;
+        }
+        if (showAddVehicleModal) {
+          setShowAddVehicleModal(false);
+          return true;
+        }
+
+        Alert.alert(
+          'Exit App',
+          'Are you sure you want to exit the app?',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => null },
+            { text: 'Exit', style: 'destructive', onPress: () => BackHandler.exitApp() }
+          ],
+          { cancelable: true }
+        );
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+
+      return () => {
+        subscription.remove();
+      };
+    }, [selectedCustomer, showAddCustomer, showEditCustomer, showAddVehicleModal])
+  );
 
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener(
@@ -340,7 +383,13 @@ const handleAddCustomerClick = async () => {
       console.log('Error saving vehicle number to AsyncStorage:', error);
     }
   }
+  setCustomerToEdit(null);
   setShowAddCustomer(true);
+};
+
+const handleEditCustomerClick = (customer: Customer) => {
+  setCustomerToEdit(customer);
+  setShowEditCustomer(true);
 };
 
   const isPhoneNumber = (query: string) => {
@@ -405,14 +454,20 @@ const handleAddCustomerClick = async () => {
     try {
       setIsLoading(true);
       await loadLanguagePreference();
-      const response = await ExtractToken();
-      setRole(response?.role || null);
-      if (response?.id) {
-        const apiResponse = await getProfile(response.id);
+
+      const tokenPayload = await ExtractToken();
+      const validToken = isTokenValid(tokenPayload);
+      if (!validToken) {
+        throw new Error('Access token expired or invalid');
+      }
+
+      setRole(tokenPayload?.role || null);
+      if (tokenPayload?.id) {
+        const apiResponse = await getProfile(tokenPayload.id);
         const hasAccess = checkSubscriptionStatus(apiResponse);
         if (hasAccess) {
           setUserData({
-            id: response.id,
+            id: tokenPayload.id,
             name: apiResponse?.name || 'LINJU Wheel Service',
             phone: apiResponse?.phone || '',
             is_trial_active: apiResponse?.is_trial_active,
@@ -424,8 +479,9 @@ const handleAddCustomerClick = async () => {
           });
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.log('Error fetching user data:', error);
+      await AsyncStorage.multiRemove(['accessToken', 'refreshToken']);
       router.replace('/');
       // router.replace('/Screen/Constance/PayNow');
     } finally {
@@ -572,20 +628,47 @@ const handleAddCustomerClick = async () => {
             <MaterialIcons name="arrow-back" size={22} color="#1e293b" />
           </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              backgroundColor: '#E0F2FE',
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-            onPress={() => handleCall(selectedCustomer.phone)}
-            activeOpacity={0.7}
-          >
-            <MaterialIcons name="phone" size={20} color="#0284C7" />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <TouchableOpacity 
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: '#ffffff',
+                justifyContent: 'center',
+                alignItems: 'center',
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 4,
+                elevation: 3,
+              }}
+              onPress={() => handleEditCustomerClick(selectedCustomer)}
+              activeOpacity={0.7}
+            >
+              <MaterialIcons name="edit" size={20} color="#475569" />
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: '#E0F2FE',
+                justifyContent: 'center',
+                alignItems: 'center',
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.08,
+                shadowRadius: 4,
+                elevation: 3,
+              }}
+              onPress={() => handleCall(selectedCustomer.phone)}
+              activeOpacity={0.7}
+            >
+              <MaterialIcons name="phone" size={20} color="#0284C7" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <ScrollView
@@ -682,6 +765,26 @@ const handleAddCustomerClick = async () => {
             </TouchableOpacity>
           </View>
         </ScrollView>
+
+        <CustomerAdd
+          visible={showEditCustomer}
+          onClose={() => {
+            setShowEditCustomer(false);
+            setCustomerToEdit(null);
+          }}
+          customerToEdit={customerToEdit}
+          onCustomerUpdated={(updatedCustomer) => {
+            if (selectedCustomer && selectedCustomer.id === updatedCustomer.id) {
+              setSelectedCustomer({
+                ...selectedCustomer,
+                name: updatedCustomer.name,
+                phone: updatedCustomer.phone,
+                email: updatedCustomer.email
+              });
+            }
+            fetchRecentCustomers();
+          }}
+        />
 
         {/* Bottom Fixed Primary Button */}
         <View style={styles.fixedBottomContainer}>

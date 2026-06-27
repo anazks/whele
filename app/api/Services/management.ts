@@ -189,3 +189,18 @@ console.log(response,"add service response")
     return error
   }
  }
+
+export const editCustomer = async (customerId: string, data: any) => {
+  try {
+    const response = await axios.patch(`/interaction/user/interactions/customers/${customerId}/`, data);
+    return response.data;
+  } catch (error: any) {
+    if (error.response) {
+      console.log("Backend Error:", error.response.data);
+      throw error.response.data;
+    } else {
+      console.log("Error:", error.message);
+      throw { message: error.message };
+    }
+  }
+}

@@ -38,9 +38,30 @@ export const translations = {
     addVehicle: "Add Vehicle",
     addVehicleFor: "Add Vehicle for",
     noResults: "No customers found",
-    addService: 'Add Service'
-
-    // Add any other translations you need
+    addService: 'Add Service',
+    selectCustomerTitle: "Select Customer",
+    selectBrandTitle: "Select Brand",
+    selectVariantTitle: "Select Variant",
+    selectModelYearTitle: "Select Model Year",
+    selectTransportTypeTitle: "Select Transport Type",
+    failedAddVehicle: "Failed to add vehicle. Please try again.",
+    customerRequired: "Customer is required",
+    variantRequired: "Variant is required",
+    modelYearRequired: "Model year is required",
+    validModelYear: "Enter a valid model year",
+    vehicleNumberRequired: "Vehicle number is required",
+    transportTypeRequired: "Transport type is required",
+    selectCustomer: "Select Customer",
+    selectVariant: "Select Variant",
+    selectTransportType: "Select Transport Type",
+    enterVehicleNumber: "Enter Vehicle Number",
+    searchCustomer: "Search Customer",
+    customer: "Customer",
+    variant: "Variant",
+    Year: "Year",
+    Type: "Type",
+    adding: "Saving...",
+    Add: "Add"
   },
   hindi: {
     welcomeBack: "वापसी पर स्वागत है,",
@@ -80,8 +101,30 @@ export const translations = {
     addVehicle: "वाहन जोड़ें",
     addVehicleFor: "के लिए वाहन जोड़ें",
     noResults: "कोई ग्राहक नहीं मिले",
-    addService:"मिले"
-    // Add any other translations you need
+    addService: "मिले",
+    selectCustomerTitle: "ग्राहक चुनें",
+    selectBrandTitle: "ब्रांड चुनें",
+    selectVariantTitle: "वेरिएंट चुनें",
+    selectModelYearTitle: "मॉडल वर्ष चुनें",
+    selectTransportTypeTitle: "परिवहन प्रकार चुनें",
+    failedAddVehicle: "वाहन जोड़ने में विफल। कृपया पुनः प्रयास करें।",
+    customerRequired: "ग्राहक आवश्यक है",
+    variantRequired: "वेरिएंट आवश्यक है",
+    modelYearRequired: "मॉडल वर्ष आवश्यक है",
+    validModelYear: "एक मान्य मॉडल वर्ष दर्ज करें",
+    vehicleNumberRequired: "वाहन संख्या आवश्यक है",
+    transportTypeRequired: "परिवहन प्रकार आवश्यक है",
+    selectCustomer: "ग्राहक चुनें",
+    selectVariant: "वेरिएंट चुनें",
+    selectTransportType: "परिवहन प्रकार चुनें",
+    enterVehicleNumber: "वाहन संख्या दर्ज करें",
+    searchCustomer: "ग्राहक खोजें",
+    customer: "ग्राहक",
+    variant: "वेरिएंट",
+    Year: "वर्ष",
+    Type: "प्रकार",
+    adding: "सहेज रहा है...",
+    Add: "जोड़ें"
   }
 };
 

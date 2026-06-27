@@ -241,10 +241,33 @@ export default function Register() {
             [{ text: 'OK', style: 'default' }]
           );
         }
-      } catch (error) {
+      } catch (error: any) {
+        console.error('Registration backend response error:', error);
+        
+        let errorMessage = 'Unable To Register with this email. Please use a different email address or login if you already have an account.';
+        if (error && typeof error === 'object') {
+          if (error.message) {
+            errorMessage = error.message;
+          } else {
+            const fieldErrors = Object.entries(error)
+              .map(([key, val]) => {
+                const valStr = Array.isArray(val) ? val.join(', ') : String(val);
+                // Capitalize key
+                const formattedKey = key.charAt(0).toUpperCase() + key.slice(1);
+                return `${formattedKey}: ${valStr}`;
+              })
+              .join('\n');
+            if (fieldErrors) {
+              errorMessage = fieldErrors;
+            }
+          }
+        } else if (typeof error === 'string') {
+          errorMessage = error;
+        }
+
         Alert.alert(
-          'Email Already Registered',
-          'Unable To Register with this email. Please use a different email address or login if you already have an account.',
+          'Registration Failed',
+          errorMessage,
           [{ text: 'OK', style: 'default' }]
         );
       } finally {

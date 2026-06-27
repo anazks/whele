@@ -14,7 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { addCustomer } from '../../api/Services/management';
+import { addCustomer, editCustomer } from '../../api/Services/management';
 import AddVehicle from './AddVehicle';
 
 const FormStyles = StyleSheet.create({
@@ -371,10 +371,12 @@ const FormStyles = StyleSheet.create({
 export default function CustomerAdd({ 
   visible = false, 
   onClose, 
-  prefilledPhone = '' 
+  prefilledPhone = '',
+  customerToEdit = null,
+  onCustomerUpdated
 }) {
   const [currentLanguage, setCurrentLanguage] = useState('english');
-  const [customerForm, setCustomerForm] = useState({ phone: '', name: '' });
+  const [customerForm, setCustomerForm] = useState({ phone: '', name: '', email: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [savedCustomer, setSavedCustomer] = useState(null);
@@ -388,19 +390,24 @@ export default function CustomerAdd({
       step1: 'Customer Info',
       step2: 'Add Vehicle',
       step3: 'Add Service',
-      addNewCustomer: 'Add New Customer',
-      customerSubtitle: 'Enter basic customer information to get started',
+      addNewCustomer: customerToEdit ? 'Edit Customer' : 'Add New Customer',
+      customerSubtitle: customerToEdit ? 'Update customer information' : 'Enter basic customer information to get started',
       fullName: 'Full Name *',
       enterCustomerName: 'Enter customer full name',
       phoneNumber: 'Phone Number *',
       enterPhoneNumber: 'Enter 10-digit phone number',
-      nextButton: 'Add Customer',
-      adding: 'Saving...',
+      emailAddress: 'Email Address',
+      enterEmailAddress: 'Enter customer email address (optional)',
+      nextButton: customerToEdit ? 'Update Customer' : 'Add Customer',
+      adding: customerToEdit ? 'Updating...' : 'Saving...',
       customerAdded: 'Customer Added Successfully!',
+      customerUpdated: 'Customer Updated Successfully!',
       failedAddCustomer: 'Failed to add customer. Please try again.',
+      failedUpdateCustomer: 'Failed to update customer. Please try again.',
       nameRequired: 'Full name is required',
       phoneRequired: 'Phone number is required',
       validPhone: 'Enter a valid 10-15 digit phone number',
+      validEmail: 'Enter a valid email address',
       addVehicle: 'Add Vehicle',
       customerSaved: 'Customer information saved successfully',
       nextAddVehicle: "Next: Add customer's vehicle",
@@ -417,13 +424,21 @@ export default function CustomerAdd({
 
   useEffect(() => {
     if (visible) {
-      setCustomerForm({ phone: prefilledPhone || '', name: '' });
+      if (customerToEdit) {
+        setCustomerForm({ 
+          phone: customerToEdit.phone || '', 
+          name: customerToEdit.name || '',
+          email: customerToEdit.email || '' 
+        });
+      } else {
+        setCustomerForm({ phone: prefilledPhone || '', name: '', email: '' });
+      }
       setErrors({});
       setSavedCustomer(null);
       setCurrentStep(1);
       setFocusedField(null);
     }
-  }, [visible, prefilledPhone]);
+  }, [visible, prefilledPhone, customerToEdit]);
 
   useEffect(() => {
     (async () => {
@@ -455,6 +470,10 @@ export default function CustomerAdd({
       newErrors.name = t('nameRequired');
       valid = false;
     }
+    if (customerForm.email && customerForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerForm.email)) {
+      newErrors.email = t('validEmail');
+      valid = false;
+    }
     setErrors(newErrors);
     return valid;
   };
@@ -463,17 +482,40 @@ export default function CustomerAdd({
     if (!validateCustomerForm()) return;
     setLoading(true);
     try {
-      const response = await addCustomer(customerForm);
-      if (response && response.id) {
-        const customer = { id: response.id, name: customerForm.name, phone: customerForm.phone };
-        setSavedCustomer(customer);
-        setCurrentStep(2);
-        Alert.alert(t('customerAdded'), t('nextAddVehicle'), [
-          { text: 'OK', onPress: () => setShowAddVehicleModal(true) }
-        ]);
+      if (customerToEdit) {
+        // Edit mode
+        const response = await editCustomer(customerToEdit.id, customerForm);
+        if (response) {
+          Alert.alert(t('customerUpdated'), t('customerSaved'), [
+            { 
+              text: 'OK', 
+              onPress: () => {
+                onCustomerUpdated?.({
+                  id: customerToEdit.id,
+                  name: customerForm.name,
+                  phone: customerForm.phone,
+                  email: customerForm.email
+                });
+                handleClose();
+              } 
+            }
+          ]);
+        }
+      } else {
+        // Add mode
+        const response = await addCustomer(customerForm);
+        if (response && response.id) {
+          const customer = { id: response.id, name: customerForm.name, phone: customerForm.phone, email: customerForm.email };
+          setSavedCustomer(customer);
+          setCurrentStep(2);
+          Alert.alert(t('customerAdded'), t('nextAddVehicle'), [
+            { text: 'OK', onPress: () => setShowAddVehicleModal(true) }
+          ]);
+        }
       }
-    } catch {
-      Alert.alert('Error', t('failedAddCustomer'));
+    } catch (error: any) {
+      const errorMsg = error?.phone?.[0] || error?.message || (customerToEdit ? t('failedUpdateCustomer') : t('failedAddCustomer'));
+      Alert.alert('Error', errorMsg);
     }
     setLoading(false);
   };
@@ -494,7 +536,7 @@ export default function CustomerAdd({
 
   const handleClose = () => {
     setSavedCustomer(null);
-    setCustomerForm({ phone: '', name: '' });
+    setCustomerForm({ phone: '', name: '', email: '' });
     setErrors({});
     setCurrentStep(1);
     onClose?.();
@@ -557,14 +599,40 @@ export default function CustomerAdd({
                 onBlur={() => setFocusedField(null)}
                 maxLength={100}
                 autoCapitalize="words"
-                returnKeyType="done"
-                onSubmitEditing={handleCustomerSubmit}
+                returnKeyType="next"
               />
               <View style={FormStyles.inputIcon}>
                 <MaterialIcons name="person" size={22} color={focusedField === 'name' ? '#3b82f6' : '#9ca3af'} />
               </View>
             </View>
             {errors.name ? <Text style={FormStyles.errorText}>{errors.name}</Text> : null}
+          </View>
+          <View style={FormStyles.formGroup}>
+            <Text style={FormStyles.label}>{t('emailAddress')}</Text>
+            <View style={FormStyles.inputContainer}>
+              <TextInput
+                style={[
+                  FormStyles.input,
+                  focusedField === 'email' && FormStyles.inputFocused,
+                  errors.email && FormStyles.inputError
+                ]}
+                placeholder={t('enterEmailAddress')}
+                placeholderTextColor="#9ca3af"
+                value={customerForm.email}
+                onChangeText={(text) => handleCustomerChange('email', text)}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
+                maxLength={100}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                returnKeyType="done"
+                onSubmitEditing={handleCustomerSubmit}
+              />
+              <View style={FormStyles.inputIcon}>
+                <MaterialIcons name="mail" size={22} color={focusedField === 'email' ? '#3b82f6' : '#9ca3af'} />
+              </View>
+            </View>
+            {errors.email ? <Text style={FormStyles.errorText}>{errors.email}</Text> : null}
           </View>
         </View>
       </ScrollView>
